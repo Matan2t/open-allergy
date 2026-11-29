@@ -483,6 +483,37 @@ textarea:focus {
   width: 100%;
 }
 
+.contact-form .PhoneInput {
+  --PhoneInputCountryFlag-height: 1em;
+  width: 100%;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.contact-form .PhoneInputInput {
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  padding: 0.65rem 0.8rem;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.contact-form .PhoneInputInput:focus {
+  outline: none;
+  border-color: var(--red);
+}
+
+.contact-form .PhoneInputCountry {
+  margin-right: 0.55rem;
+}
+
 .contact-honeypot {
   position: absolute;
   width: 1px;

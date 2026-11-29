@@ -1,7 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import ContactForm from '../components/ContactForm';
-import { CONTACT_LABEL, CONTACT_URL, GITHUB_URL, KOFI_URL, SITE_NAME } from '../lib/site';
+import { SITE_NAME } from '../lib/site';
 
 const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '';
 ---
@@ -13,28 +13,8 @@ const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '';
   <section class="section prose-page">
     <h2>Contact</h2>
     <p>
-      Questions about a free card, a translation, or a plastic card order?
-      {turnstileSiteKey
-        ? 'Send a message below. For a translation fix or a bug in the source, a GitHub issue is the better place.'
-        : 'The contact form is not enabled on this deployment. Use GitHub for product and translation issues.'}
+      {turnstileSiteKey ? 'Send us a message.' : 'The contact form is not available yet.'}
     </p>
     {turnstileSiteKey && <ContactForm client:load siteKey={turnstileSiteKey} />}
-    <ul>
-      <li>
-        Product and translation issues:{' '}
-        <a href={CONTACT_URL} target="_blank" rel="noopener noreferrer">{CONTACT_LABEL}</a>
-      </li>
-      <li>
-        Source code and pull requests:{' '}
-        <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">{GITHUB_URL}</a>
-      </li>
-      <li>
-        Support the project:{' '}
-        <a href={KOFI_URL} target="_blank" rel="noopener noreferrer">Buy Me a Coffee</a>
-      </li>
-    </ul>
-    <p>
-      For physical orders, include your Stripe receipt email and order details so we can help faster.
-    </p>
   </section>
 </Layout>

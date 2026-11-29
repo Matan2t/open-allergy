@@ -1,4 +1,12 @@
 import { forwardRef, memo, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import PhoneInput, {
+  isSupportedCountry,
+  isValidPhoneNumber,
+  type Country,
+  type Value,
+} from 'react-phone-number-input';
+import flags from 'react-phone-number-input/flags';
+import 'react-phone-number-input/style.css';
 
 type Status =
   | { kind: 'idle' }
@@ -119,6 +127,16 @@ function turnstileApi(): TurnstileApi | undefined {
   return (window as Window & { turnstile?: TurnstileApi }).turnstile;
 }
 
+function countryFromLocale(): Country | undefined {
+  try {
+    const region = new Intl.Locale(navigator.language).region;
+    if (region && isSupportedCountry(region)) return region;
+  } catch {
+    // A missing or unusual locale still leaves the country list usable.
+  }
+  return undefined;
+}
+
 interface Props {
   siteKey: string;
 }
@@ -126,11 +144,33 @@ interface Props {
 export default function ContactForm({ siteKey }: Props) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [country, setCountry] = useState<Country | undefined>();
+  const [phone, setPhone] = useState<Value>();
   const [message, setMessage] = useState('');
   const [honeypot, setHoneypot] = useState('');
   const [token, setToken] = useState('');
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
   const turnstileRef = useRef<TurnstileHandle>(null);
+
+  useEffect(() => {
+    const localeCountry = countryFromLocale();
+    if (localeCountry) setCountry(localeCountry);
+
+    let ignore = false;
+    fetch('/api/country')
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: { country?: string } | null) => {
+        if (ignore || !data?.country || !isSupportedCountry(data.country)) return;
+        setCountry(data.country);
+      })
+      .catch(() => {
+        // Locale remains the estimate when this copy of the site has no country hint.
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, []);
 
   function resetWidget() {
     setToken('');
@@ -139,6 +179,10 @@ export default function ContactForm({ siteKey }: Props) {
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
+    if (!phone || !isValidPhoneNumber(phone)) {
+      setStatus({ kind: 'error', message: 'Enter a valid phone number.' });
+      return;
+    }
     if (!token) {
       setStatus({ kind: 'error', message: 'Complete the verification check and try again.' });
       return;
@@ -152,6 +196,7 @@ export default function ContactForm({ siteKey }: Props) {
         body: JSON.stringify({
           name,
           email,
+          phone,
           message,
           oa_hp: honeypot,
           turnstileToken: token,
@@ -188,6 +233,7 @@ export default function ContactForm({ siteKey }: Props) {
 
       setName('');
       setEmail('');
+      setPhone(undefined);
       setMessage('');
       setStatus({ kind: 'success' });
     } catch {
@@ -229,6 +275,20 @@ export default function ContactForm({ siteKey }: Props) {
           maxLength={254}
           value={email}
           onChange={(event) => setEmail(event.target.value)}
+        />
+      </label>
+
+      <label className="field">
+        Phone
+        <PhoneInput
+          international
+          flags={flags}
+          defaultCountry={country}
+          value={phone}
+          onChange={setPhone}
+          limitMaxLength
+          countryCallingCodeEditable={false}
+          numberInputProps={{ name: 'phone', required: true, autoComplete: 'tel' }}
         />
       </label>
 
