@@ -1,6 +1,9 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import ContactForm from '../components/ContactForm';
 import { CONTACT_LABEL, CONTACT_URL, GITHUB_URL, KOFI_URL, SITE_NAME } from '../lib/site';
+
+const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '';
 ---
 
 <Layout
@@ -10,9 +13,12 @@ import { CONTACT_LABEL, CONTACT_URL, GITHUB_URL, KOFI_URL, SITE_NAME } from '../
   <section class="section prose-page">
     <h2>Contact</h2>
     <p>
-      Questions about a free card, a translation, or a plastic card order? Reach us through one of
-      these channels:
+      Questions about a free card, a translation, or a plastic card order?
+      {turnstileSiteKey
+        ? 'Send a message below. For a translation fix or a bug in the source, a GitHub issue is the better place.'
+        : 'The contact form is not enabled on this deployment. Use GitHub for product and translation issues.'}
     </p>
+    {turnstileSiteKey && <ContactForm client:load siteKey={turnstileSiteKey} />}
     <ul>
       <li>
         Product and translation issues:{' '}

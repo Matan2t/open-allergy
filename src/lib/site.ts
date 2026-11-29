@@ -10,7 +10,7 @@ export const SITE_NAME = 'Open Allergy Cards';
 
 export const SITE_TAGLINE = 'Free allergy translation cards, forever.';
 
-/** Public contact: GitHub Issues until a dedicated inbox is configured. */
+/** GitHub Issues for product bugs and translation fixes. The contact form is /contact. */
 export const CONTACT_URL = `${GITHUB_URL}/issues/new`;
 
 export const CONTACT_LABEL = 'Open a GitHub issue';
