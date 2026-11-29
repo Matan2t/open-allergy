@@ -1,6 +1,6 @@
 // Cloudflare Workers configuration.
 // The static Astro build in ./dist is served as assets; the Worker itself
-// only handles /api/* (Stripe checkout).
+// only handles /api/* (Stripe checkout and the contact form).
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "open-allergy",
@@ -10,5 +10,14 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "run_worker_first": ["/api/*"]
-  }
+  },
+  // The binding rejects any other recipient or sender, even if the Worker
+  // code is later changed. Requires Email Sending on openallergy.org.
+  "send_email": [
+    {
+      "name": "EMAIL",
+      "destination_address": "openallergy@gmail.com",
+      "allowed_sender_addresses": ["noreply@openallergy.org"]
+    }
+  ]
 }

@@ -4,8 +4,9 @@
  * requests (see `run_worker_first` in wrangler.jsonc).
  */
 import { handleCheckout, type CheckoutEnv } from './checkout';
+import { handleContact, type ContactEnv } from './contact';
 
-interface Env extends CheckoutEnv {
+interface Env extends CheckoutEnv, ContactEnv {
   ASSETS: { fetch(request: Request): Promise<Response> };
 }
 
@@ -21,6 +22,16 @@ export default {
         });
       }
       return handleCheckout(request, env);
+    }
+
+    if (url.pathname === '/api/contact') {
+      if (request.method !== 'POST') {
+        return new Response(JSON.stringify({ error: 'Method not allowed.' }), {
+          status: 405,
+          headers: { 'Content-Type': 'application/json', Allow: 'POST' },
+        });
+      }
+      return handleContact(request, env);
     }
 
     // Anything else routed here falls through to the static assets.
