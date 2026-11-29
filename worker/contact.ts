@@ -19,16 +19,19 @@ const SUBJECT = 'Contact form — Open Allergy Cards';
 const MAX_BODY_BYTES = 8 * 1024;
 const MAX_NAME = 80;
 const MAX_EMAIL = 254;
+const MAX_PHONE = 16;
 const MAX_MESSAGE = 4000;
 const MAX_TURNSTILE_TOKEN = 2048;
 
 const EMAIL_PATTERN = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+const PHONE_PATTERN = /^\+[1-9]\d{6,14}$/;
 const CONTROL_CHARS = /[\u0000-\u001F\u007F]/;
 const MESSAGE_CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
 
 interface ContactRequest {
   name?: unknown;
   email?: unknown;
+  phone?: unknown;
   message?: unknown;
   /** Honeypot. Real submissions leave this empty. */
   oa_hp?: unknown;
@@ -122,6 +125,12 @@ function visitorEmail(value: string): string | null {
   return email;
 }
 
+function visitorPhone(value: string): string | null {
+  const phone = singleLine(value, MAX_PHONE);
+  if (!phone || !PHONE_PATTERN.test(phone)) return null;
+  return phone;
+}
+
 async function turnstileAllows(request: Request, token: string, secret: string): Promise<boolean> {
   const body = new URLSearchParams();
   body.set('secret', secret);
@@ -183,15 +192,21 @@ export async function handleContact(request: Request, env: ContactEnv): Promise<
     typeof payload.oa_hp === 'string' ? payload.oa_hp.length > 0 : payload.oa_hp != null;
   if (honeypotFilled) return json({ ok: true });
 
-  if (typeof payload.name !== 'string' || typeof payload.email !== 'string' || typeof payload.message !== 'string') {
+  if (
+    typeof payload.name !== 'string' ||
+    typeof payload.email !== 'string' ||
+    typeof payload.phone !== 'string' ||
+    typeof payload.message !== 'string'
+  ) {
     return json({ error: 'Check the form and try again.' }, 400);
   }
 
   const name = singleLine(payload.name, MAX_NAME);
   const email = visitorEmail(payload.email);
+  const phone = visitorPhone(payload.phone);
   const message = messageText(payload.message);
   const token = typeof payload.turnstileToken === 'string' ? payload.turnstileToken : '';
-  if (!name || !email || !message || token.length < 1 || token.length > MAX_TURNSTILE_TOKEN) {
+  if (!name || !email || !phone || !message || token.length < 1 || token.length > MAX_TURNSTILE_TOKEN) {
     return json({ error: 'Check the form and try again.' }, 400);
   }
   if (CONTROL_CHARS.test(token)) {
@@ -209,6 +224,7 @@ export async function handleContact(request: Request, env: ContactEnv): Promise<
     '',
     `Name: ${name}`,
     `Email: ${email}`,
+    `Phone: ${phone}`,
     '',
     message,
   ].join('\n');

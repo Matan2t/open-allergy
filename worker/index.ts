@@ -24,6 +24,20 @@ export default {
       return handleCheckout(request, env);
     }
 
+    if (url.pathname === '/api/country') {
+      if (request.method !== 'GET') {
+        return new Response(JSON.stringify({ error: 'Method not allowed.' }), {
+          status: 405,
+          headers: { 'Content-Type': 'application/json', Allow: 'GET' },
+        });
+      }
+      const cf = (request as Request & { cf?: { country?: string } }).cf;
+      const country = (cf?.country ?? '').toUpperCase();
+      return new Response(JSON.stringify({ country: /^[A-Z]{2}$/.test(country) ? country : '' }), {
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
     if (url.pathname === '/api/contact') {
       if (request.method !== 'POST') {
         return new Response(JSON.stringify({ error: 'Method not allowed.' }), {
