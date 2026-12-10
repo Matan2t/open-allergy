@@ -1,7 +1,46 @@
+import { useLayoutEffect, useRef } from 'react';
 import type { Language, Translation } from '../lib/types';
 import { CARD_FOOTER_BRAND } from '../lib/site';
 import { multiStringsFor } from '../lib/multi';
 import AllergenIcon from './AllergenIcon';
+
+const CARD_HEIGHT_MM = 54;
+const FIT_MIN = 0.7;
+const FIT_STEPS = 7;
+const FIT_SLACK_MM = 0.5;
+
+/**
+ * The question sits at the bottom of the body (margin-top: auto), so the gap
+ * above it is the free space. Measured against the card's own height, so it
+ * also works inside the scaled fullscreen view.
+ */
+function bodyFits(card: HTMLElement): boolean {
+  const columns = card.querySelector('.ac-columns');
+  const question = card.querySelector('.ac-question');
+  if (!columns || !question) return true;
+  const pxPerMm = card.getBoundingClientRect().height / CARD_HEIGHT_MM;
+  const free = question.getBoundingClientRect().top - columns.getBoundingClientRect().bottom;
+  if (free < FIT_SLACK_MM * pxPerMm) return false;
+  return ![...card.querySelectorAll('.ac-body > *, .ac-found, .ac-caution')].some(
+    (el) => el.scrollWidth > el.clientWidth + 1,
+  );
+}
+
+/** Shrinks the body text (down to FIT_MIN) until long translations fit the card. */
+function fitCard(card: HTMLElement) {
+  if (card.getBoundingClientRect().height === 0) return;
+  card.style.setProperty('--ac-fit', '1');
+  if (bodyFits(card)) return;
+  let lo = FIT_MIN;
+  let hi = 1;
+  for (let i = 0; i < FIT_STEPS; i++) {
+    const mid = (lo + hi) / 2;
+    card.style.setProperty('--ac-fit', mid.toFixed(3));
+    if (bodyFits(card)) lo = mid;
+    else hi = mid;
+  }
+  card.style.setProperty('--ac-fit', lo.toFixed(3));
+}
 
 export interface MultiAllergenItem {
   id: string;
@@ -40,8 +79,26 @@ export default function Card({
       ? `Multi allergy card in ${language.name}`
       : `${translation?.allergen ?? 'Allergy'} allergy card in ${language.name}`;
 
+  const cardRef = useRef<HTMLDivElement>(null);
+  const fitKey = `${language.code}|${isMulti ? names : (translation?.statement ?? '')}`;
+
+  useLayoutEffect(() => {
+    const card = cardRef.current;
+    if (!card) return;
+    const refit = () => fitCard(card);
+    refit();
+    let active = true;
+    void document.fonts?.ready.then(() => active && refit());
+    document.fonts?.addEventListener('loadingdone', refit);
+    return () => {
+      active = false;
+      document.fonts?.removeEventListener('loadingdone', refit);
+    };
+  }, [fitKey]);
+
   return (
     <div
+      ref={cardRef}
       className={`allergy-card${isMulti ? ' allergy-card--multi' : ''}`}
       dir={language.direction}
       lang={language.locale || language.code}

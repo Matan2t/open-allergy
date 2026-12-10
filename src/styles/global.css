@@ -536,6 +536,8 @@ textarea:focus {
 .allergy-card {
   --ac-red: #d90429;
   --ac-ink: #111111;
+  /* Body text scale, lowered by Card.tsx when a long translation would overflow. */
+  --ac-fit: 1;
   width: 85.6mm;
   height: 54mm;
   background: #fff;
@@ -615,7 +617,7 @@ textarea:focus {
 }
 
 .ac-list-icon {
-  font-size: 2.2mm;
+  font-size: calc(2.2mm * var(--ac-fit));
   flex-shrink: 0;
 }
 
@@ -649,11 +651,11 @@ textarea:focus {
 }
 
 .allergy-card--multi .ac-statement {
-  font-size: 2.9mm;
+  font-size: calc(2.9mm * var(--ac-fit));
 }
 
 .allergy-card--multi .ac-description {
-  font-size: 1.95mm;
+  font-size: calc(1.95mm * var(--ac-fit));
 }
 
 .ac-multi-list li {
@@ -669,6 +671,7 @@ textarea:focus {
   flex-direction: column;
   min-height: 0;
   background: #fff;
+  overflow-wrap: break-word;
 }
 
 .ac-body p {
@@ -676,14 +679,14 @@ textarea:focus {
 }
 
 .ac-statement {
-  font-size: 3.35mm;
+  font-size: calc(3.35mm * var(--ac-fit));
   font-weight: 900;
   color: var(--ac-red);
   letter-spacing: -0.01em;
 }
 
 .ac-description {
-  font-size: 2.15mm;
+  font-size: calc(2.15mm * var(--ac-fit));
   color: #222;
   margin-top: 0.65mm !important;
   font-weight: 500;
@@ -692,9 +695,8 @@ textarea:focus {
 .ac-columns {
   display: flex;
   gap: 2.2mm;
-  flex: 1;
+  flex: none;
   margin-top: 1.2mm;
-  min-height: 0;
 }
 
 .ac-found {
@@ -705,7 +707,7 @@ textarea:focus {
 }
 
 .ac-found-label {
-  font-size: 2.25mm;
+  font-size: calc(2.25mm * var(--ac-fit));
   font-weight: 800;
   color: #111;
   text-align: start;
@@ -716,12 +718,12 @@ textarea:focus {
   padding: 0;
   list-style: none;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: 2.4mm;
   row-gap: 0.15mm;
   align-content: start;
   justify-items: start;
-  font-size: 2.05mm;
+  font-size: calc(2.05mm * var(--ac-fit));
   font-weight: 600;
   color: #222;
   text-align: start;
@@ -738,9 +740,9 @@ textarea:focus {
   content: '';
   position: absolute;
   inset-inline-start: 0;
-  top: 0.55mm;
-  width: 1.1mm;
-  height: 1.1mm;
+  top: calc(0.55mm * var(--ac-fit));
+  width: calc(1.1mm * var(--ac-fit));
+  height: calc(1.1mm * var(--ac-fit));
   background: var(--ac-red);
   border-radius: 50%;
 }
@@ -751,7 +753,7 @@ textarea:focus {
   border: 0.4mm solid #111;
   border-radius: 1mm;
   padding: 1.1mm 1.3mm;
-  font-size: 1.8mm;
+  font-size: calc(1.8mm * var(--ac-fit));
   line-height: 1.28;
   align-self: flex-start;
   background: #fafafa;
@@ -759,7 +761,7 @@ textarea:focus {
 
 .ac-caution strong {
   display: block;
-  font-size: 2.05mm;
+  font-size: calc(2.05mm * var(--ac-fit));
   color: var(--ac-red);
   margin-bottom: 0.35mm;
   font-weight: 900;
@@ -774,10 +776,11 @@ textarea:focus {
 }
 
 .ac-question {
-  font-size: 2.75mm;
+  font-size: calc(2.75mm * var(--ac-fit));
   font-weight: 900;
   color: var(--ac-red);
-  margin-top: 0.9mm !important;
+  margin-top: auto !important;
+  padding-top: 0.9mm;
   letter-spacing: -0.01em;
 }
 
@@ -831,8 +834,14 @@ textarea:focus {
 /* ============================================================
    Print
    ============================================================ */
+/* Laid out but invisible on screen, so its cards can measure and fit their text before printing. */
 .print-area {
-  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 @media print {
@@ -848,6 +857,7 @@ textarea:focus {
     background: #fff !important;
     margin: 0;
     padding: 0;
+    min-height: 0;
   }
 
   main {
@@ -856,8 +866,16 @@ textarea:focus {
     margin: 0;
   }
 
+  .section:has(.print-area) {
+    margin: 0;
+  }
+
+  /* A flex item keeps its z-index even when static; -1 would paint it under the page background. */
   .print-area {
     display: block !important;
+    position: static;
+    z-index: auto;
+    visibility: visible;
   }
 
   .allergy-card {
@@ -868,54 +886,73 @@ textarea:focus {
   }
 }
 
-.print-single .print-card-page {
-  width: 85.6mm;
-  height: 54mm;
-  overflow: hidden;
-  page-break-after: always;
-  break-after: page;
-}
-
-.print-sheet .sheet-note {
-  font-size: 9pt;
-  color: #444;
-  margin: 0 0 4mm;
-}
-
-.print-sheet .sheet-grid {
+/*
+  One portrait page of any paper size, like a cut-and-fold card: front above
+  back, dashed cut line around, dotted fold line between. Chrome resolves vh
+  to the page height, so the top padding centers the content. Other browsers
+  may use the window height; the max top padding keeps everything on one
+  Letter page (279.4mm) there.
+*/
+.print-page {
+  --print-content-height: 134mm;
+  --print-max-top: 85mm;
   display: flex;
   flex-direction: column;
+  align-items: center;
+  gap: 4mm;
+  padding: clamp(10mm, calc((100vh - var(--print-content-height)) / 2), var(--print-max-top))
+    10mm 0;
+  color: #111;
+  font-family: var(--font);
+}
+
+.print-sheet .print-page {
+  --print-content-height: 254mm;
+  --print-max-top: 22mm;
+}
+
+.print-note,
+.print-footer {
+  margin: 0;
+  max-width: 180mm;
+  font-size: 8.5pt;
+  line-height: 1.35;
+  text-align: center;
+  color: #333;
+}
+
+.print-footer {
+  display: flex;
+  flex-direction: column;
+  color: #555;
+}
+
+.print-pairs {
+  display: grid;
   gap: 5mm;
 }
 
-.print-sheet .sheet-pair {
-  display: flex;
-  width: fit-content;
-  outline: 0.3mm dashed #999;
+.print-sheet .print-pairs {
+  grid-template-columns: repeat(2, max-content);
 }
 
-.print-sheet .sheet-pair .allergy-card {
-  border-radius: 0;
-}
-
-.print-sheet .sheet-pair .allergy-card + .allergy-card {
-  border-inline-start: 0.3mm dashed #999;
-}
-
-/* Off-screen but in-layout capture target for PNG export (html-to-image). */
-.png-export {
-  position: fixed;
-  top: 0;
-  left: 0;
-  z-index: -1;
+.print-pair {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 4mm;
-  padding: 4mm;
-  background: #ffffff;
-  width: fit-content;
-  opacity: 0;
-  pointer-events: none;
+  gap: 3mm;
+  padding: 1.5mm;
+  border: 0.35mm dashed #111;
+  break-inside: avoid;
+}
+
+.print-pair::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  border-top: 0.3mm dotted #111;
 }
 
 /* ============================================================
@@ -1551,14 +1588,6 @@ textarea:focus {
   display: flex;
   flex-wrap: wrap;
   gap: 0.7rem;
-}
-
-.builder-error {
-  color: var(--red);
-  font-size: 0.9rem;
-  max-width: 46rem;
-  margin: 0;
-  line-height: 1.5;
 }
 
 .builder-hint {

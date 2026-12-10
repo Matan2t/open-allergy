@@ -1,31 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { getFontEmbedCSS, toBlob } from 'html-to-image';
 import Card from './Card';
 import type { MultiAllergenItem } from './Card';
 import AllergenIcon from './AllergenIcon';
 import { allergens, languages } from '../lib/data';
 import { ENGLISH } from '../lib/types';
-import { GITHUB_URL } from '../lib/site';
+import { GITHUB_URL, SITE_HOST } from '../lib/site';
 import { MAX_MULTI_ALLERGENS } from '../lib/multi';
 
 type PrintMode = 'single' | 'sheet';
-
-interface SaveFilePickerWindow {
-  showSaveFilePicker?: (options: {
-    suggestedName?: string;
-    types?: Array<{ accept: Record<string, string[]> }>;
-  }) => Promise<FileSystemFileHandle>;
-}
-
-const MM_TO_PX = 96 / 25.4;
-const mmToPx = (mm: number) => Math.round(mm * MM_TO_PX);
-
-const CARD_WIDTH_PX = mmToPx(85.6);
-const CARD_HEIGHT_PX = mmToPx(54);
-const EXPORT_PAD_PX = mmToPx(4);
-const EXPORT_GAP_PX = mmToPx(4);
-const EXPORT_WIDTH_PX = CARD_WIDTH_PX + EXPORT_PAD_PX * 2;
-const EXPORT_HEIGHT_PX = CARD_HEIGHT_PX * 2 + EXPORT_GAP_PX + EXPORT_PAD_PX * 2;
 
 export interface CardBuilderProps {
   initialAllergen: string;
@@ -65,15 +47,9 @@ export default function CardBuilder({
   const [personalName, setPersonalName] = useState('');
   const [printMode, setPrintMode] = useState<PrintMode>('single');
   const [pendingPrint, setPendingPrint] = useState(false);
-  const [exporting, setExporting] = useState(false);
-  const [exportError, setExportError] = useState<string | null>(null);
-  const [readyDownload, setReadyDownload] = useState<{ url: string; filename: string } | null>(
-    null,
-  );
   const [fullscreenOpen, setFullscreenOpen] = useState(false);
   const [fullscreenSide, setFullscreenSide] = useState<'front' | 'back'>('front');
   const [fullscreenScale, setFullscreenScale] = useState(1);
-  const pngRef = useRef<HTMLDivElement>(null);
   const fullscreenFitRef = useRef<HTMLDivElement>(null);
   const wakeLockRef = useRef<WakeLockSentinel | null>(null);
 
@@ -127,27 +103,20 @@ export default function CardBuilder({
     }
   }, [availableLanguages, langCode, language.code]);
 
+  const cardPath = isMulti
+    ? `/cards/multi/${language.code}?a=${selectedIds.join(',')}`
+    : `/cards/${primary.id}/${language.code}`;
+
   useEffect(() => {
-    const path = isMulti
-      ? `/cards/multi/${language.code}?a=${selectedIds.join(',')}`
-      : `/cards/${primary.id}/${language.code}`;
-    const next = `${window.location.origin}${path}`;
+    const next = `${window.location.origin}${cardPath}`;
     if (window.location.href !== next) {
-      window.history.replaceState(null, '', path);
+      window.history.replaceState(null, '', cardPath);
     }
     const titleAllergen = isMulti
       ? selectedAllergens.map((a) => a.translations[ENGLISH].allergen).join(', ')
       : singleBack.allergen;
     document.title = `${titleAllergen} allergy card in ${language.name} - Open Allergy Cards`;
-  }, [
-    isMulti,
-    language.code,
-    language.name,
-    primary.id,
-    selectedIds,
-    selectedAllergens,
-    singleBack.allergen,
-  ]);
+  }, [cardPath, isMulti, language.name, selectedAllergens, singleBack.allergen]);
 
   useEffect(() => {
     if (pendingPrint) {
@@ -160,12 +129,6 @@ export default function CardBuilder({
     setPrintMode(mode);
     setPendingPrint(true);
   }
-
-  useEffect(() => {
-    return () => {
-      if (readyDownload) URL.revokeObjectURL(readyDownload.url);
-    };
-  }, [readyDownload]);
 
   useEffect(() => {
     if (!fullscreenOpen) return;
@@ -244,77 +207,6 @@ export default function CardBuilder({
     });
   }
 
-  async function handleDownloadPng() {
-    if (!pngRef.current) return;
-
-    if (readyDownload) {
-      URL.revokeObjectURL(readyDownload.url);
-      setReadyDownload(null);
-    }
-    setExportError(null);
-    setExporting(true);
-
-    const slug = isMulti ? `multi-${selectedIds.join('-')}` : primary.id;
-    const filename = `allergy-card-${slug}-${language.code}.png`;
-    let fileHandle: FileSystemFileHandle | null = null;
-
-    try {
-      const savePicker = (window as Window & SaveFilePickerWindow).showSaveFilePicker;
-      if (savePicker) {
-        try {
-          fileHandle = await savePicker({
-            suggestedName: filename,
-            types: [{ accept: { 'image/png': ['.png'] } }],
-          });
-        } catch (error) {
-          if ((error as DOMException).name === 'AbortError') return;
-        }
-      }
-
-      await document.fonts.ready;
-
-      const fontEmbedCSS = await getFontEmbedCSS(pngRef.current, { cacheBust: true }).catch(
-        () => undefined,
-      );
-
-      const blob = await toBlob(pngRef.current, {
-        width: EXPORT_WIDTH_PX,
-        height: EXPORT_HEIGHT_PX,
-        pixelRatio: 3,
-        backgroundColor: '#ffffff',
-        cacheBust: true,
-        skipFonts: !fontEmbedCSS,
-        fontEmbedCSS: fontEmbedCSS ?? undefined,
-      });
-
-      if (!blob) throw new Error('PNG export returned an empty image');
-
-      if (fileHandle) {
-        const writable = await fileHandle.createWritable();
-        await writable.write(blob);
-        await writable.close();
-        return;
-      }
-
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = filename;
-      link.rel = 'noopener';
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setReadyDownload({ url, filename });
-    } catch (error) {
-      console.error('PNG export failed:', error);
-      setExportError(
-        'Could not create the PNG. Try Print card (or save as PDF), or click the link below if it appears.',
-      );
-    } finally {
-      setExporting(false);
-    }
-  }
-
   const frontLanguage = isMulti || singleFront ? language : english;
   const backLanguage = english;
   const editUrl = `${GITHUB_URL}/edit/main/data/allergens/${primary.id}.yaml`;
@@ -352,12 +244,6 @@ export default function CardBuilder({
   }
 
   const fullscreenCard = renderCard(fullscreenSide);
-  const cardPair = (
-    <>
-      {renderCard('front')}
-      {renderCard('back')}
-    </>
-  );
 
   return (
     <div className="card-builder">
@@ -425,7 +311,7 @@ export default function CardBuilder({
         )}
         {isMulti && (
           <span className="badge badge-multi">
-            Multi-allergy card - plastic orders currently print the first allergen; download/print
+            Multi-allergy card - plastic orders currently print the first allergen; print and PDF
             include all selected.
           </span>
         )}
@@ -450,31 +336,17 @@ export default function CardBuilder({
           Print card (or save as PDF)
         </button>
         <button type="button" className="btn" onClick={() => handlePrint('sheet')}>
-          Print A4 sheet (4 copies)
+          Print sheet (4 copies)
         </button>
-        <button type="button" className="btn" onClick={handleDownloadPng} disabled={exporting}>
-          {exporting ? 'Preparing…' : 'Download PNG'}
-        </button>
-        {readyDownload && (
-          <a className="btn btn-primary" href={readyDownload.url} download={readyDownload.filename}>
-            Save PNG file
-          </a>
-        )}
         <a className="btn" href={orderUrl}>
           Order a plastic card
         </a>
       </div>
 
-      {exportError && (
-        <p className="builder-error no-print" role="alert">
-          {exportError}
-        </p>
-      )}
-
       <p className="builder-hint no-print">
         Free forever. Select one or more allergies (up to {MAX_MULTI_ALLERGENS}) to build a single
-        clear card. Show it fullscreen, print it, or download a PNG. Double-sided: your language on
-        the front, English on the back.
+        clear card. Show it fullscreen, or print it and save it as a PDF. Double-sided: your
+        language on the front, English on the back.
       </p>
 
       {fullscreenOpen && (
@@ -538,31 +410,30 @@ export default function CardBuilder({
       )}
 
       <div className={`print-area ${printMode === 'single' ? 'print-single' : 'print-sheet'}`}>
-        {printMode === 'single' ? (
-          <>
-            <div className="print-card-page">{renderCard('front')}</div>
-            <div className="print-card-page">{renderCard('back')}</div>
-          </>
-        ) : (
-          <>
-            <p className="sheet-note">
-              Cut along the dashed lines, then fold each pair in half (or glue back-to-back) for a
-              double-sided card. Front = chosen language, back = English. Size: 85.6 × 54 mm.
-            </p>
-            <div className="sheet-grid">
-              {[0, 1, 2, 3].map((i) => (
-                <div className="sheet-pair" key={i}>
-                  {cardPair}
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-        <style>{`@page { size: ${printMode === 'single' ? '85.6mm 54mm' : 'A4 portrait'}; margin: ${printMode === 'single' ? '0' : '8mm'}; }`}</style>
-      </div>
-
-      <div ref={pngRef} className="png-export" aria-hidden="true">
-        {cardPair}
+        <div className="print-page">
+          <p className="print-note">
+            {printMode === 'single'
+              ? 'Cut along the dashed line. Fold along the dotted line so the two sides are back to back, then glue them together.'
+              : 'Cut along the dashed lines. Fold each card along the dotted line so the two sides are back to back, then glue them together.'}
+          </p>
+          <div className="print-pairs">
+            {Array.from({ length: printMode === 'single' ? 1 : 4 }, (_, i) => (
+              <div className="print-pair" key={i}>
+                {renderCard('front')}
+                {renderCard('back')}
+              </div>
+            ))}
+          </div>
+          <p className="print-footer">
+            <span>
+              {SITE_HOST}
+              {cardPath}
+            </span>
+            <span>Print at 100% (actual size). Each side is 85.6 × 54 mm.</span>
+          </p>
+        </div>
+        {/* No size: the browser uses the printer's paper (A4 or Letter). Zero margins drop the browser's date and URL headers. */}
+        <style>{'@page { margin: 0; }'}</style>
       </div>
     </div>
   );

@@ -71,7 +71,7 @@ export const HOW_IT_WORKS = [
   },
   {
     title: 'Show, print, or download - free',
-    body: 'Open the card fullscreen for staff, print at credit-card size, save a PDF, or download a PNG. No account. No charge.',
+    body: 'Open the card fullscreen for staff, or print it at credit-card size and save it as a PDF. No account. No charge.',
   },
   {
     title: 'Optional: order a plastic card',
