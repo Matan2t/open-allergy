@@ -11,7 +11,7 @@ type Status =
 
 const NOT_CONFIGURED_MESSAGE =
   'Online ordering is not enabled on this deployment yet. You can still download and print ' +
-  'your card for free - or take the PNG to any local print shop.';
+  'your card for free - or take the PDF to any local print shop.';
 
 export default function OrderForm() {
   const [allergenId, setAllergenId] = useState(allergens[0].id);

@@ -8,6 +8,8 @@ export const KOFI_IMAGE = 'https://storage.ko-fi.com/cdn/kofi2.png?v=6';
 
 export const SITE_NAME = 'Open Allergy Cards';
 
+export const SITE_HOST = 'openallergy.org';
+
 export const SITE_TAGLINE = 'Free allergy translation cards, forever.';
 
 /** GitHub Issues for product bugs and translation fixes. The contact form is /contact. */
@@ -20,4 +22,4 @@ export const SITE_DESCRIPTION =
   'Free food allergy travel cards and medical allergy translation cards in 49 languages. Create a personalized emergency allergy card online, print at home, or order a durable plastic card.';
 
 /** Shown in the card footer so recipients can find the project. */
-export const CARD_FOOTER_BRAND = 'openallergy.org · free & open source';
+export const CARD_FOOTER_BRAND = `${SITE_HOST} · free & open source`;
