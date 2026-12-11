@@ -1,5 +1,7 @@
 /** Marketing copy and conversion content for the homepage and product pages. */
 
+import { BASIC_PACKAGE, DISPATCH_DAYS, SHIPPING, formatIls } from './products';
+
 export interface Benefit {
   title: string;
   body: string;
@@ -27,7 +29,7 @@ export interface FaqItem {
 export const HERO = {
   title: 'The Allergy Card That Can Save Your Life',
   subtitle:
-    'Free food allergy translation cards in dozens of languages - so you can show restaurant staff exactly what you cannot eat, anywhere in the world. Print at home, show on your phone, or order a durable plastic card on a necklace.',
+    'Free food allergy translation cards in dozens of languages - so you can show restaurant staff exactly what you cannot eat, anywhere in the world. Print at home, show on your phone, or order durable plastic cards with a breakaway lanyard.',
   primaryCta: 'Create My Card',
   primaryHref: '/cards/milk/english',
   secondaryCta: 'See How It Works',
@@ -60,7 +62,7 @@ export const BENEFITS: Benefit[] = [
   },
   {
     title: 'Durable when you need it',
-    body: 'Print free at home, show fullscreen on your phone, or order a waterproof plastic card designed for everyday travel - including a durable necklace option when you order physical cards.',
+    body: 'Print free at home, show fullscreen on your phone, or order waterproof plastic cards designed for everyday travel, with a clear card holder, a breakaway lanyard and a retractable badge reel.',
   },
 ];
 
@@ -74,8 +76,8 @@ export const HOW_IT_WORKS = [
     body: 'Open the card fullscreen for staff, or print it at credit-card size and save it as a PDF. No account. No charge.',
   },
   {
-    title: 'Optional: order a plastic card',
-    body: 'Want something waterproof to wear or keep in a wallet? Order a durable plastic card for a small fee that covers printing and shipping.',
+    title: 'Optional: order plastic cards',
+    body: 'Want something waterproof to wear or keep in a wallet? The basic package has five plastic cards with your design, a clear card holder, a breakaway lanyard and a retractable badge reel.',
   },
 ];
 
@@ -96,7 +98,7 @@ export const FOUNDER = {
     'We searched for a simple solution that would help us communicate clearly anywhere in the world. Something reliable that could speak for our child when we cannot.',
     'We could not find the solution we needed, so we decided to create it ourselves.',
     'That is how Open Allergy was born.',
-    'We create personalized allergy cards designed to help people communicate their allergies clearly and confidently - wherever they are. The cards are protected, easy to carry, and attached to a durable necklace so the information is always available when it matters most.',
+    'We create personalized allergy cards designed to help people communicate their allergies clearly and confidently - wherever they are. The cards are protected, easy to carry, and worn on a breakaway lanyard so the information is always available when it matters most.',
   ],
   missionLabel: 'Our mission is simple:',
   mission:
@@ -108,7 +110,7 @@ export const TRUST_ITEMS: TrustItem[] = [
   {
     icon: '🌍',
     title: 'Worldwide shipping',
-    body: 'Physical cards can ship to supported countries at checkout.',
+    body: `We ship to every country by tracked mail, for a flat ${formatIls(SHIPPING.priceAgorot)}.`,
   },
   {
     icon: '💧',
@@ -117,13 +119,13 @@ export const TRUST_ITEMS: TrustItem[] = [
   },
   {
     icon: '🔗',
-    title: 'Durable necklace',
-    body: 'Keep the card close when ordering a physical card with a necklace.',
+    title: 'Breakaway lanyard',
+    body: 'Keep the card close: the lanyard releases when pulled, and the badge reel clips to a belt or bag.',
   },
   {
     icon: '🔒',
-    title: 'Secure checkout',
-    body: 'Paid orders use Stripe. We do not store your card number.',
+    title: 'Secure payment',
+    body: "You pay on our payment provider's secure page. We never see or store your card number.",
   },
   {
     icon: '✏️',
@@ -132,8 +134,8 @@ export const TRUST_ITEMS: TrustItem[] = [
   },
   {
     icon: '⚡',
-    title: 'Fast production',
-    body: 'We produce and ship physical orders as quickly as our print partner allows. Exact timing is confirmed by email after checkout.',
+    title: `Dispatched within ${DISPATCH_DAYS} days`,
+    body: `Your package is printed, packed and shipped by tracked mail within ${DISPATCH_DAYS} days of payment, and we email you the tracking number.`,
   },
 ];
 
@@ -187,7 +189,11 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: 'How many allergies can I include?',
     answer:
-      'You can select up to 5 allergens on one free multi-allergy card so staff see everything at a glance. For the clearest kitchen message, many families still print one card per allergen. Plastic orders currently print a single allergen per card.',
+      'You can select up to 5 allergens on one free multi-allergy card so staff see everything at a glance. For the clearest kitchen message, many families still print one card per allergen. Plastic cards include every allergen you select.',
+  },
+  {
+    question: 'What is in the basic package?',
+    answer: `Five identical double-sided plastic cards with your design (credit-card size), a clear card holder, a breakaway lanyard and a retractable badge reel. It costs ${formatIls(BASIC_PACKAGE.priceAgorot)} plus ${formatIls(SHIPPING.priceAgorot)} shipping to anywhere in the world.`,
   },
   {
     question: 'How many languages are supported?',
@@ -206,13 +212,11 @@ export const FAQ_ITEMS: FaqItem[] = [
   },
   {
     question: 'How long does shipping take?',
-    answer:
-      'Shipping time depends on destination and our print partner. After you order, we confirm production and shipping details by email. We do not publish fake countdown timers or guaranteed same-day claims.',
+    answer: `We dispatch within ${DISPATCH_DAYS} days of payment by tracked mail and email you the tracking number. Delivery time after that depends on the destination and the local post.`,
   },
   {
     question: 'Do you ship worldwide?',
-    answer:
-      'We ship physical cards to the countries enabled in Stripe checkout. If your country is missing, you can still download and print for free.',
+    answer: `Yes, to every country by tracked mail, for a flat ${formatIls(SHIPPING.priceAgorot)}. Customs duties, if any, are paid by the recipient. If our shipping partner cannot deliver to your address, we will ask you for another one.`,
   },
   {
     question: 'Can I reorder later?',
@@ -220,9 +224,9 @@ export const FAQ_ITEMS: FaqItem[] = [
       'Yes. Come back anytime, choose the same allergen and language, and order again - or just re-download the free card.',
   },
   {
-    question: 'How durable is the necklace?',
+    question: 'Is the lanyard safe for children?',
     answer:
-      'Physical orders can include a durable necklace so the card stays with you. Treat it like everyday travel gear - sturdy for daily use, not indestructible industrial equipment.',
+      'The package uses a breakaway lanyard, which releases when pulled - an important safety feature for children. It also includes a retractable badge reel (yo-yo) to clip the card to a belt or bag.',
   },
   {
     question: 'Can restaurants understand the translations?',
@@ -232,7 +236,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: 'What happens if I make a mistake?',
     answer:
-      'For free cards, just change the options and download again. For physical orders, contact us as soon as possible after checkout - once a card is printed and shipped, changes may not be possible.',
+      'For free cards, just change the options and print again. For plastic cards, write to us through the contact page with your order reference as soon as possible - we can fix the design or the address before the package is dispatched.',
   },
 ];
 

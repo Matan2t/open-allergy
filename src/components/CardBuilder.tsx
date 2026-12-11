@@ -1,33 +1,25 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Card from './Card';
-import type { MultiAllergenItem } from './Card';
 import AllergenIcon from './AllergenIcon';
-import { allergens, languages } from '../lib/data';
+import PrintSheet from './PrintSheet';
+import type { PrintMode } from './PrintSheet';
+import { allergens } from '../lib/data';
 import { ENGLISH } from '../lib/types';
-import { GITHUB_URL, SITE_HOST } from '../lib/site';
+import { GITHUB_URL } from '../lib/site';
 import { MAX_MULTI_ALLERGENS } from '../lib/multi';
-
-type PrintMode = 'single' | 'sheet';
+import {
+  cardFaces,
+  cardPathFor,
+  languagesFor,
+  pickAllergens,
+  resolveLanguage,
+} from '../lib/cardFaces';
 
 export interface CardBuilderProps {
   initialAllergen: string;
   initialLang: string;
   /** Comma-separated allergen ids for multi cards (from ?a=). */
   initialAllergens?: string[];
-}
-
-function buildMultiItems(
-  selected: typeof allergens,
-  langCode: string,
-): MultiAllergenItem[] {
-  return selected.map((a) => ({
-    id: a.id,
-    emoji: a.emoji,
-    name:
-      a.translations[langCode]?.allergen ??
-      a.translations[ENGLISH]?.allergen ??
-      a.id,
-  }));
 }
 
 export default function CardBuilder({
@@ -37,7 +29,7 @@ export default function CardBuilder({
 }: CardBuilderProps) {
   const startIds =
     initialAllergens && initialAllergens.length > 0
-      ? initialAllergens.filter((id) => allergens.some((a) => a.id === id)).slice(0, MAX_MULTI_ALLERGENS)
+      ? pickAllergens(initialAllergens).map((a) => a.id)
       : [initialAllergen];
 
   const [selectedIds, setSelectedIds] = useState<string[]>(
@@ -53,34 +45,13 @@ export default function CardBuilder({
   const fullscreenFitRef = useRef<HTMLDivElement>(null);
   const wakeLockRef = useRef<WakeLockSentinel | null>(null);
 
-  const selectedAllergens = useMemo(
-    () =>
-      selectedIds
-        .map((id) => allergens.find((a) => a.id === id))
-        .filter((a): a is (typeof allergens)[number] => Boolean(a)),
-    [selectedIds],
-  );
+  const selectedAllergens = useMemo(() => pickAllergens(selectedIds), [selectedIds]);
 
-  const isMulti = selectedAllergens.length > 1;
-  const primary = selectedAllergens[0] ?? allergens[0];
-  const english = languages.find((l) => l.code === ENGLISH) ?? languages[0];
+  const availableLanguages = languagesFor(selectedAllergens);
+  const language = resolveLanguage(availableLanguages, langCode);
+  const faces = cardFaces(selectedAllergens, language, personalName);
+  const { isMulti, primary, frontLanguage } = faces;
 
-  const availableLanguages = languages
-    .filter((l) => selectedAllergens.every((a) => a.translations[l.code]))
-    .slice()
-    .sort((a, b) => a.name.localeCompare(b.name));
-
-  const language =
-    availableLanguages.find((l) => l.code === langCode) ??
-    availableLanguages.find((l) => l.code === ENGLISH) ??
-    availableLanguages[0] ??
-    english;
-
-  const frontItems = buildMultiItems(selectedAllergens, language.code);
-  const backItems = buildMultiItems(selectedAllergens, ENGLISH);
-
-  const singleFront = primary.translations[language.code];
-  const singleBack = primary.translations[ENGLISH];
   const allVerified = selectedAllergens.every(
     (a) => a.translations[language.code]?.verified === true,
   );
@@ -89,11 +60,7 @@ export default function CardBuilder({
     const params = new URLSearchParams(window.location.search);
     const fromQuery = params.get('a');
     if (!fromQuery) return;
-    const ids = fromQuery
-      .split(',')
-      .map((s) => s.trim())
-      .filter((id) => allergens.some((a) => a.id === id))
-      .slice(0, MAX_MULTI_ALLERGENS);
+    const ids = pickAllergens(fromQuery.split(',')).map((a) => a.id);
     if (ids.length > 0) setSelectedIds(ids);
   }, []);
 
@@ -103,9 +70,8 @@ export default function CardBuilder({
     }
   }, [availableLanguages, langCode, language.code]);
 
-  const cardPath = isMulti
-    ? `/cards/multi/${language.code}?a=${selectedIds.join(',')}`
-    : `/cards/${primary.id}/${language.code}`;
+  const cardPath = cardPathFor(selectedAllergens, language);
+  const englishAllergen = primary.translations[ENGLISH].allergen;
 
   useEffect(() => {
     const next = `${window.location.origin}${cardPath}`;
@@ -114,9 +80,9 @@ export default function CardBuilder({
     }
     const titleAllergen = isMulti
       ? selectedAllergens.map((a) => a.translations[ENGLISH].allergen).join(', ')
-      : singleBack.allergen;
+      : englishAllergen;
     document.title = `${titleAllergen} allergy card in ${language.name} - Open Allergy Cards`;
-  }, [cardPath, isMulti, language.name, selectedAllergens, singleBack.allergen]);
+  }, [cardPath, isMulti, language.name, selectedAllergens, englishAllergen]);
 
   useEffect(() => {
     if (pendingPrint) {
@@ -207,12 +173,11 @@ export default function CardBuilder({
     });
   }
 
-  const frontLanguage = isMulti || singleFront ? language : english;
-  const backLanguage = english;
   const editUrl = `${GITHUB_URL}/edit/main/data/allergens/${primary.id}.yaml`;
-  const orderUrl = isMulti
-    ? `/order?allergen=${primary.id}&lang=${language.code}`
-    : `/order?allergen=${primary.id}&lang=${language.code}`;
+  const trimmedName = personalName.trim();
+  const orderUrl =
+    `/order?a=${selectedAllergens.map((a) => a.id).join(',')}&lang=${language.code}` +
+    (trimmedName ? `&n=${encodeURIComponent(trimmedName)}` : '');
 
   const frontLabel =
     frontLanguage.code === ENGLISH
@@ -221,26 +186,7 @@ export default function CardBuilder({
   const backLabel = `Back - English${isMulti ? ' (multi)' : ''}`;
 
   function renderCard(side: 'front' | 'back') {
-    const lang = side === 'front' ? frontLanguage : backLanguage;
-    if (isMulti) {
-      return (
-        <Card
-          language={lang}
-          multiItems={side === 'front' ? frontItems : backItems}
-          personalName={personalName || undefined}
-        />
-      );
-    }
-    const tr = side === 'front' ? (singleFront ?? singleBack) : singleBack;
-    return (
-      <Card
-        language={lang}
-        translation={tr}
-        emoji={primary.emoji}
-        allergenId={primary.id}
-        personalName={personalName || undefined}
-      />
-    );
+    return <Card {...(side === 'front' ? faces.front : faces.back)} />;
   }
 
   const fullscreenCard = renderCard(fullscreenSide);
@@ -309,12 +255,6 @@ export default function CardBuilder({
             </a>
           </span>
         )}
-        {isMulti && (
-          <span className="badge badge-multi">
-            Multi-allergy card - plastic orders currently print the first allergen; print and PDF
-            include all selected.
-          </span>
-        )}
       </div>
 
       <div className="card-preview screen-only">
@@ -339,7 +279,7 @@ export default function CardBuilder({
           Print sheet (4 copies)
         </button>
         <a className="btn" href={orderUrl}>
-          Order a plastic card
+          Order plastic cards
         </a>
       </div>
 
@@ -409,32 +349,7 @@ export default function CardBuilder({
         </div>
       )}
 
-      <div className={`print-area ${printMode === 'single' ? 'print-single' : 'print-sheet'}`}>
-        <div className="print-page">
-          <p className="print-note">
-            {printMode === 'single'
-              ? 'Cut along the dashed line. Fold along the dotted line so the two sides are back to back, then glue them together.'
-              : 'Cut along the dashed lines. Fold each card along the dotted line so the two sides are back to back, then glue them together.'}
-          </p>
-          <div className="print-pairs">
-            {Array.from({ length: printMode === 'single' ? 1 : 4 }, (_, i) => (
-              <div className="print-pair" key={i}>
-                {renderCard('front')}
-                {renderCard('back')}
-              </div>
-            ))}
-          </div>
-          <p className="print-footer">
-            <span>
-              {SITE_HOST}
-              {cardPath}
-            </span>
-            <span>Print at 100% (actual size). Each side is 85.6 × 54 mm.</span>
-          </p>
-        </div>
-        {/* No size: the browser uses the printer's paper (A4 or Letter). Zero margins drop the browser's date and URL headers. */}
-        <style>{'@page { margin: 0; }'}</style>
-      </div>
+      <PrintSheet mode={printMode} faces={faces} cardPath={cardPath} />
     </div>
   );
 }

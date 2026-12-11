@@ -1,131 +1,119 @@
-import { useEffect, useState } from 'react';
-import { allergens, languages } from '../lib/data';
+import { useEffect, useMemo, useState } from 'react';
+import Card from './Card';
+import AllergenIcon from './AllergenIcon';
+import { allergens } from '../lib/data';
 import { ENGLISH } from '../lib/types';
+import { MAX_MULTI_ALLERGENS } from '../lib/multi';
+import {
+  cardFaces,
+  cardPathFor,
+  languagesFor,
+  pickAllergens,
+  resolveLanguage,
+} from '../lib/cardFaces';
 
-type Status =
-  | { kind: 'idle' }
-  | { kind: 'submitting' }
-  | { kind: 'success' }
-  | { kind: 'canceled' }
-  | { kind: 'error'; message: string };
-
-const NOT_CONFIGURED_MESSAGE =
-  'Online ordering is not enabled on this deployment yet. You can still download and print ' +
-  'your card for free - or take the PDF to any local print shop.';
+const NAME_MAX_LENGTH = 40;
 
 export default function OrderForm() {
-  const [allergenId, setAllergenId] = useState(allergens[0].id);
-  const [langCode, setLangCode] = useState(languages[0].code);
+  const [selectedIds, setSelectedIds] = useState<string[]>([allergens[0].id]);
+  const [langCode, setLangCode] = useState(ENGLISH);
   const [personalName, setPersonalName] = useState('');
-  const [quantity, setQuantity] = useState(1);
-  const [status, setStatus] = useState<Status>({ kind: 'idle' });
 
-  // Prefill from ?allergen=..&lang=.. and surface Stripe redirect results.
+  // Prefill from the builder's link: ?a=<ids>&lang=<code>&n=<name>, or the older ?allergen=<id>.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const a = params.get('allergen');
-    const l = params.get('lang');
-    if (a && allergens.some((x) => x.id === a)) setAllergenId(a);
-    if (l && languages.some((x) => x.code === l)) setLangCode(l);
-    if (params.get('success')) setStatus({ kind: 'success' });
-    if (params.get('canceled')) setStatus({ kind: 'canceled' });
+    const ids = pickAllergens((params.get('a') ?? params.get('allergen') ?? '').split(',')).map(
+      (a) => a.id,
+    );
+    if (ids.length > 0) setSelectedIds(ids);
+    const lang = params.get('lang');
+    if (lang) setLangCode(lang);
+    const name = params.get('n');
+    if (name) setPersonalName(name.slice(0, NAME_MAX_LENGTH));
   }, []);
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setStatus({ kind: 'submitting' });
-    try {
-      const res = await fetch('/api/checkout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ allergen: allergenId, lang: langCode, personalName, quantity }),
-      });
-      if (res.status === 503 || res.status === 404) {
-        setStatus({ kind: 'error', message: NOT_CONFIGURED_MESSAGE });
-        return;
+  const selectedAllergens = useMemo(() => pickAllergens(selectedIds), [selectedIds]);
+  const availableLanguages = languagesFor(selectedAllergens);
+  const language = resolveLanguage(availableLanguages, langCode);
+  const faces = cardFaces(selectedAllergens, language, personalName);
+
+  function toggleAllergen(id: string) {
+    setSelectedIds((prev) => {
+      if (prev.includes(id)) {
+        if (prev.length === 1) return prev;
+        return prev.filter((x) => x !== id);
       }
-      const data = (await res.json()) as { url?: string; error?: string };
-      if (!res.ok || !data.url) {
-        setStatus({
-          kind: 'error',
-          message: data.error ?? 'Something went wrong creating the checkout. Please try again.',
-        });
-        return;
-      }
-      window.location.href = data.url;
-    } catch {
-      setStatus({ kind: 'error', message: NOT_CONFIGURED_MESSAGE });
-    }
+      if (prev.length >= MAX_MULTI_ALLERGENS) return prev;
+      return [...prev, id];
+    });
   }
 
-  const allergen = allergens.find((a) => a.id === allergenId) ?? allergens[0];
-  const availableLanguages = languages
-    .filter((l) => allergen.translations[l.code])
-    .slice()
-    .sort((a, b) => a.name.localeCompare(b.name));
-  const language =
-    availableLanguages.find((l) => l.code === langCode) ?? availableLanguages[0] ?? languages[0];
-
   return (
-    <form className="order-form" onSubmit={handleSubmit}>
-      {status.kind === 'success' && (
-        <p className="alert alert-success">
-          Thank you! Your order was received. Your card will be printed and shipped to the address
-          you entered at checkout.
-        </p>
-      )}
-      {status.kind === 'canceled' && (
-        <p className="alert alert-error">Checkout was canceled - nothing was charged.</p>
-      )}
-      {status.kind === 'error' && <p className="alert alert-error">{status.message}</p>}
+    <div className="order-form">
+      <fieldset className="field allergen-multi-field">
+        <legend>Allergies on your card (up to {MAX_MULTI_ALLERGENS})</legend>
+        <div className="allergen-checkboxes">
+          {allergens.map((a) => {
+            const checked = selectedIds.includes(a.id);
+            const disabled = !checked && selectedIds.length >= MAX_MULTI_ALLERGENS;
+            return (
+              <label key={a.id} className={`allergen-check${disabled ? ' is-disabled' : ''}`}>
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  disabled={disabled}
+                  onChange={() => toggleAllergen(a.id)}
+                />
+                <span className="allergen-check-label">
+                  <AllergenIcon id={a.id} emoji={a.emoji} className="allergen-check-icon" />{' '}
+                  {a.translations[ENGLISH].allergen}
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      </fieldset>
 
       <label className="field">
-        Allergy
-        <select value={allergenId} onChange={(e) => setAllergenId(e.target.value)}>
-          {allergens.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.id === 'sesame' ? '◎' : a.emoji} {a.translations[ENGLISH].allergen}
+        Card language (English is always on the back) - {availableLanguages.length} available
+        <select value={language.code} onChange={(e) => setLangCode(e.target.value)}>
+          {availableLanguages.map((l) => (
+            <option key={l.code} value={l.code}>
+              {l.flag ?? ''} {l.name} - {l.nativeName}
             </option>
           ))}
         </select>
       </label>
 
       <label className="field">
-        Language (English is always on the back) - {availableLanguages.length} available
-        <select value={language.code} onChange={(e) => setLangCode(e.target.value)}>
-            {availableLanguages.map((l) => (
-              <option key={l.code} value={l.code}>
-                {l.flag ?? ''} {l.name} - {l.nativeName}
-              </option>
-            ))}
-        </select>
-      </label>
-
-      <label className="field">
-        Name printed on card (optional)
+        Name on card (optional)
         <input
           type="text"
-          maxLength={40}
+          maxLength={NAME_MAX_LENGTH}
           placeholder="e.g. Maria Cohen"
           value={personalName}
           onChange={(e) => setPersonalName(e.target.value)}
         />
       </label>
 
-      <label className="field">
-        Quantity
-        <input
-          type="number"
-          min={1}
-          max={10}
-          value={quantity}
-          onChange={(e) => setQuantity(Number(e.target.value) || 1)}
-        />
-      </label>
+      <div className="card-preview screen-only">
+        <figure>
+          <figcaption>Front - {faces.frontLanguage.name}</figcaption>
+          <Card {...faces.front} />
+        </figure>
+        <figure>
+          <figcaption>Back - English</figcaption>
+          <Card {...faces.back} />
+        </figure>
+      </div>
+      <p className="price-note">All 5 cards in the package are printed with this design.</p>
 
-      <button type="submit" className="btn btn-primary" disabled={status.kind === 'submitting'}>
-        {status.kind === 'submitting' ? 'Redirecting to checkout…' : 'Continue to checkout'}
+      <button type="button" className="btn btn-primary" disabled>
+        Online ordering opens soon
       </button>
-    </form>
+      <p className="price-note">
+        Until then, you can <a href={cardPathFor(selectedAllergens, language)}>print this card for free</a>.
+      </p>
+    </div>
   );
 }
