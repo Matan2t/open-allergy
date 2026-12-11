@@ -1,24 +1,25 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import OrderForm from '../components/OrderForm';
-import Card from '../components/Card';
-import { getAllergen, getLanguage } from '../lib/data';
 import { BENEFITS, FAQ_ITEMS, TESTIMONIALS, TRUST_ITEMS } from '../lib/marketing';
+import {
+  BASIC_PACKAGE,
+  DISPATCH_DAYS,
+  SHIPPING,
+  formatApprox,
+  formatIls,
+  totalAgorot,
+} from '../lib/products';
 import { SITE_NAME } from '../lib/site';
 
-const previewAllergen = getAllergen('milk')!;
-const previewLang = getLanguage('spanish') ?? getLanguage('english')!;
-const previewTranslation =
-  previewAllergen.translations[previewLang.code] ?? previewAllergen.translations['english'];
-const enLang = getLanguage('english')!;
-const enTranslation = previewAllergen.translations['english'];
+const total = totalAgorot(BASIC_PACKAGE);
 const orderFaq = FAQ_ITEMS.filter((item) =>
   [
+    'What is in the basic package?',
     'Is the card waterproof?',
     'How long does shipping take?',
     'Do you ship worldwide?',
-    'Can I reorder later?',
-    'How durable is the necklace?',
+    'Is the lanyard safe for children?',
     'What happens if I make a mistake?',
   ].includes(item.question),
 );
@@ -26,53 +27,61 @@ const orderTestimonials = TESTIMONIALS.slice(0, 3);
 ---
 
 <Layout
-  title={`Order a waterproof plastic allergy card - ${SITE_NAME}`}
-  description="Order a durable waterproof plastic food allergy travel card with your language and English. Free downloads always available. Secure Stripe checkout."
+  title={`Order the basic package: 5 plastic allergy cards - ${SITE_NAME}`}
+  description="Order five waterproof plastic food allergy cards in your language and English, with a clear card holder, a breakaway lanyard and a retractable badge reel. Free downloads always available."
 >
   <section class="section">
-    <h2>Order a durable plastic allergy card</h2>
+    <h2>Order the basic package</h2>
     <p class="section-lead">
-      Downloading and printing is <strong>always free</strong>. Order a waterproof plastic medical
-      allergy card when you want something wallet-ready or wearable on a durable necklace - the same
-      clear translation staff can read in seconds.
+      Downloading and printing is <strong>always free</strong>. The basic package is for when you
+      want durable cards to wear or carry: five waterproof plastic cards with your design, a clear
+      card holder, a breakaway lanyard and a retractable badge reel.
     </p>
   </section>
 
   <section class="section order-layout">
-    <div class="order-preview">
-      <figure>
-        <figcaption class="no-print">Preview - {previewLang.name} + English</figcaption>
-        <Card
-          language={previewLang}
-          translation={previewTranslation}
-          emoji={previewAllergen.emoji}
-          allergenId={previewAllergen.id}
-        />
-      </figure>
-      <figure>
-        <figcaption class="no-print">Back - English</figcaption>
-        <Card
-          language={enLang}
-          translation={enTranslation}
-          emoji={previewAllergen.emoji}
-          allergenId={previewAllergen.id}
-        />
-      </figure>
+    <div class="order-package">
+      <img
+        src="/images/basic-package-1024.webp"
+        srcset="/images/basic-package-640.webp 640w, /images/basic-package-1024.webp 1024w"
+        sizes="(max-width: 860px) 100vw, 560px"
+        width="1024"
+        height="683"
+        alt="Basic package: five allergy cards, a clear card holder, a breakaway lanyard and a retractable badge reel"
+        class="package-image"
+      />
+      <h3>In the package</h3>
+      <ul class="package-contents">
+        {BASIC_PACKAGE.contents.map((item) => <li>{item}</li>)}
+      </ul>
+      <dl class="price-list">
+        <div>
+          <dt>Basic package</dt>
+          <dd>{formatIls(BASIC_PACKAGE.priceAgorot)}</dd>
+        </div>
+        <div>
+          <dt>Shipping (worldwide, tracked)</dt>
+          <dd>{formatIls(SHIPPING.priceAgorot)}</dd>
+        </div>
+        <div class="price-total">
+          <dt>Total</dt>
+          <dd>
+            {formatIls(total)} <span class="price-approx">({formatApprox(total)})</span>
+          </dd>
+        </div>
+      </dl>
       <p class="order-preview-note">
-        Your checkout choices (allergen, language, optional name) replace this preview when we
-        print.
+        Prices include VAT. You are charged in Israeli shekels (ILS); the dollar and euro amounts
+        are approximate. Dispatched within {DISPATCH_DAYS} days by tracked mail.
       </p>
     </div>
 
     <div>
       <p class="notice" style="margin-bottom: 1rem;">
-        You are paying for the physical card, materials, and shipping - never for locking the
+        You are paying for the physical cards, materials, and shipping - never for locking the
         translation behind a paywall. Free printing and PDF stay available forever.
       </p>
       <OrderForm client:load />
-      <p class="order-preview-note" style="margin-top: 1rem;">
-        Prefer free? <a href="/cards/milk/english">Create and download your card now</a>.
-      </p>
     </div>
   </section>
 
@@ -93,9 +102,10 @@ const orderTestimonials = TESTIMONIALS.slice(0, 3);
   <section class="section">
     <h2>What you are ordering</h2>
     <p class="section-lead">
-      A double-sided plastic food allergy translation card: your language on the front, English on
-      the back. Built to survive bags, pockets, and travel days. Physical orders can include a
-      durable necklace so the emergency allergy card stays with you when it matters.
+      Double-sided plastic food allergy translation cards: your language on the front, English on
+      the back. Built to survive bags, pockets, and travel days. Wear one on the breakaway lanyard
+      or clip it to a belt or bag with the badge reel, and keep the spares in a wallet, a school
+      bag or the car.
     </p>
     <div class="trust-grid" style="margin-top: 1.25rem;">
       {
@@ -116,18 +126,21 @@ const orderTestimonials = TESTIMONIALS.slice(0, 3);
     <h2>How ordering works</h2>
     <ol class="steps">
       <li>
-        <h3>Choose your card</h3>
-        <p>Select allergen, language, optional name, and quantity in the form above.</p>
+        <h3>Design your card</h3>
+        <p>Choose up to 5 allergies, the card language and an optional name in the form above.</p>
       </li>
       <li>
-        <h3>Checkout securely</h3>
-        <p>Pay with Stripe and enter your shipping address. We never store your card number.</p>
+        <h3>Pay securely</h3>
+        <p>
+          Enter your shipping address and pay on our payment provider's secure page. We never see
+          your card number.
+        </p>
       </li>
       <li>
         <h3>We print and ship</h3>
         <p>
-          We produce your personalized card and ship it. Exact timing is confirmed by email after
-          checkout - no fake same-day promises.
+          Your receipt and card file arrive by email. Your package is printed, packed and shipped
+          by tracked mail within {DISPATCH_DAYS} days, and we email you the tracking number.
         </p>
       </li>
     </ol>
