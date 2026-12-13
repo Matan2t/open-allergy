@@ -24,6 +24,8 @@ const orderFaq = FAQ_ITEMS.filter((item) =>
   ].includes(item.question),
 );
 const orderTestimonials = TESTIMONIALS.slice(0, 3);
+const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '';
+const ordering = import.meta.env.PUBLIC_ORDERING === 'true' && Boolean(turnstileSiteKey);
 ---
 
 <Layout
@@ -81,7 +83,7 @@ const orderTestimonials = TESTIMONIALS.slice(0, 3);
         You are paying for the physical cards, materials, and shipping - never for locking the
         translation behind a paywall. Free printing and PDF stay available forever.
       </p>
-      <OrderForm client:load />
+      <OrderForm client:load ordering={ordering} siteKey={turnstileSiteKey} />
     </div>
   </section>
 

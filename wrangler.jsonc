@@ -1,11 +1,17 @@
 // Cloudflare Workers configuration.
 // The static Astro build in ./dist is served as assets; the Worker itself
-// only handles /api/* (Stripe checkout and the contact form).
+// only handles /api/* (orders, order files and the contact form).
+//
+// `env.staging` is a separate Worker with its own database and storage.
+// Bindings are not inherited by environments, so each one is repeated there.
+// Its Workers Build deploys with `npx wrangler deploy --env staging` and sets
+// the build variable PUBLIC_ORDERING=true, so the order form is switched on.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "open-allergy",
   "main": "worker/index.ts",
   "compatibility_date": "2026-07-01",
+  "observability": { "enabled": true },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
@@ -19,5 +25,64 @@
       "destination_address": "openallergy@gmail.com",
       "allowed_sender_addresses": ["noreply@openallergy.org"]
     }
-  ]
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "open-allergy-orders",
+      "database_id": "4b3d53e3-c225-4bf5-9607-4c7c289ef186",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "kv_namespaces": [{ "binding": "ORDER_FILES", "id": "23469bb05e1d4dc5a270033f7134380e" }],
+  "ratelimits": [
+    {
+      "name": "ORDER_LIMITER",
+      "namespace_id": "1001",
+      "simple": { "limit": 5, "period": 60 }
+    }
+  ],
+  "browser": { "binding": "BROWSER" },
+  "vars": {
+    "PAYMENT_MODE": "live",
+    "SITE_URL": "https://openallergy.org",
+    // 0 stops new orders (the kill switch).
+    "DAILY_PAYMENT_LINK_CAP": "0"
+  },
+  "env": {
+    "staging": {
+      "routes": [{ "pattern": "staging.openallergy.org", "custom_domain": true }],
+      "workers_dev": false,
+      "preview_urls": false,
+      "send_email": [
+        {
+          "name": "EMAIL",
+          "destination_address": "openallergy@gmail.com",
+          "allowed_sender_addresses": ["noreply@openallergy.org"]
+        }
+      ],
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "open-allergy-orders-staging",
+          "database_id": "63b2aedf-55c4-4307-b46a-2c5eadd83e13",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "kv_namespaces": [{ "binding": "ORDER_FILES", "id": "5e9420e7b32c481badc94a1045dfad6f" }],
+      "ratelimits": [
+        {
+          "name": "ORDER_LIMITER",
+          "namespace_id": "1002",
+          "simple": { "limit": 5, "period": 60 }
+        }
+      ],
+      "browser": { "binding": "BROWSER" },
+      "vars": {
+        "PAYMENT_MODE": "simulate",
+        "SITE_URL": "https://staging.openallergy.org",
+        "DAILY_PAYMENT_LINK_CAP": "20"
+      }
+    }
+  }
 }

@@ -3,49 +3,43 @@
  * ./dist) are served by the assets layer; this Worker only receives /api/*
  * requests (see `run_worker_first` in wrangler.jsonc).
  */
-import { handleCheckout, type CheckoutEnv } from './checkout';
-import { handleContact, type ContactEnv } from './contact';
-
-interface Env extends CheckoutEnv, ContactEnv {
-  ASSETS: { fetch(request: Request): Promise<Response> };
-}
+import { handleContact } from './contact';
+import type { Env, ExecutionContext } from './env';
+import { json, methodNotAllowed } from './http';
+import { handleCreateOrder } from './order/create';
+import { FILE_PATH_PATTERN, handleFile, type FileKind } from './order/files';
+import { handleSimulatePay } from './order/simulate';
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
 
-    if (url.pathname === '/api/checkout') {
-      if (request.method !== 'POST') {
-        return new Response(JSON.stringify({ error: 'Method not allowed.' }), {
-          status: 405,
-          headers: { 'Content-Type': 'application/json', Allow: 'POST' },
-        });
-      }
-      return handleCheckout(request, env);
-    }
-
     if (url.pathname === '/api/country') {
-      if (request.method !== 'GET') {
-        return new Response(JSON.stringify({ error: 'Method not allowed.' }), {
-          status: 405,
-          headers: { 'Content-Type': 'application/json', Allow: 'GET' },
-        });
-      }
+      if (request.method !== 'GET') return methodNotAllowed('GET');
       const cf = (request as Request & { cf?: { country?: string } }).cf;
       const country = (cf?.country ?? '').toUpperCase();
-      return new Response(JSON.stringify({ country: /^[A-Z]{2}$/.test(country) ? country : '' }), {
-        headers: { 'Content-Type': 'application/json' },
-      });
+      return json({ country: /^[A-Z]{2}$/.test(country) ? country : '' });
     }
 
     if (url.pathname === '/api/contact') {
-      if (request.method !== 'POST') {
-        return new Response(JSON.stringify({ error: 'Method not allowed.' }), {
-          status: 405,
-          headers: { 'Content-Type': 'application/json', Allow: 'POST' },
-        });
-      }
+      if (request.method !== 'POST') return methodNotAllowed('POST');
       return handleContact(request, env);
+    }
+
+    if (url.pathname === '/api/order') {
+      if (request.method !== 'POST') return methodNotAllowed('POST');
+      return handleCreateOrder(request, env, ctx);
+    }
+
+    if (url.pathname === '/api/simulate/pay') {
+      if (request.method !== 'POST') return methodNotAllowed('POST');
+      return handleSimulatePay(request, env, ctx);
+    }
+
+    const file = FILE_PATH_PATTERN.exec(url.pathname);
+    if (file) {
+      if (request.method !== 'GET') return methodNotAllowed('GET');
+      return handleFile(request, env, file[1], file[2] as FileKind);
     }
 
     // Anything else routed here falls through to the static assets.

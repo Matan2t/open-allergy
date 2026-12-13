@@ -1,0 +1,23 @@
+---
+// Rendered into each order's card PDF by Browser Run. Not linked anywhere.
+import '../../styles/global.css';
+import PrintCard from '../../components/PrintCard';
+import { FONTS_STYLESHEET, SITE_NAME } from '../../lib/site';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Print card - {SITE_NAME}</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href={FONTS_STYLESHEET} />
+  </head>
+  <body class="print-preview">
+    <PrintCard client:only="react" />
+  </body>
+</html>
