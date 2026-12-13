@@ -12,6 +12,7 @@ export const CONTROL_CHARS = /[\u0000-\u001F\u007F]/;
 interface TurnstileResult {
   success?: boolean;
   hostname?: string;
+  'error-codes'?: string[];
 }
 
 export function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
@@ -129,14 +130,26 @@ export async function turnstileAllows(request: Request, token: string, secret: s
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body,
     });
-    if (!response.ok) return false;
+    if (!response.ok) {
+      console.warn(`Turnstile siteverify returned HTTP ${response.status}`);
+      return false;
+    }
     result = (await response.json()) as TurnstileResult;
-  } catch {
+  } catch (err) {
+    console.warn('Turnstile siteverify failed', err);
     return false;
   }
 
-  if (result.success !== true || typeof result.hostname !== 'string') return false;
-  return result.hostname.toLowerCase() === new URL(request.url).hostname.toLowerCase();
+  if (result.success !== true || typeof result.hostname !== 'string') {
+    console.warn('Turnstile rejected the token', result['error-codes'] ?? []);
+    return false;
+  }
+  const expected = new URL(request.url).hostname.toLowerCase();
+  if (result.hostname.toLowerCase() !== expected) {
+    console.warn(`Turnstile token is for ${result.hostname}, not ${expected}`);
+    return false;
+  }
+  return true;
 }
 
 export function sendErrorCode(err: unknown): string {
