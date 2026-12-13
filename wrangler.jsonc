@@ -4,6 +4,8 @@
 //
 // `env.staging` is a separate Worker with its own database and storage.
 // Bindings are not inherited by environments, so each one is repeated there.
+// Its Workers Build deploys with `npx wrangler deploy --env staging` and sets
+// the build variable PUBLIC_ORDERING=true, so the order form is switched on.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "open-allergy",
