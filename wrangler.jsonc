@@ -27,10 +27,11 @@
     {
       "binding": "DB",
       "database_name": "open-allergy-orders",
+      "database_id": "4b3d53e3-c225-4bf5-9607-4c7c289ef186",
       "migrations_dir": "migrations"
     }
   ],
-  "kv_namespaces": [{ "binding": "ORDER_FILES" }],
+  "kv_namespaces": [{ "binding": "ORDER_FILES", "id": "23469bb05e1d4dc5a270033f7134380e" }],
   "ratelimits": [
     {
       "name": "ORDER_LIMITER",
@@ -61,10 +62,11 @@
         {
           "binding": "DB",
           "database_name": "open-allergy-orders-staging",
+          "database_id": "63b2aedf-55c4-4307-b46a-2c5eadd83e13",
           "migrations_dir": "migrations"
         }
       ],
-      "kv_namespaces": [{ "binding": "ORDER_FILES" }],
+      "kv_namespaces": [{ "binding": "ORDER_FILES", "id": "5e9420e7b32c481badc94a1045dfad6f" }],
       "ratelimits": [
         {
           "name": "ORDER_LIMITER",
