@@ -90,7 +90,7 @@ export async function handleCreateOrder(
 
   let catalog;
   try {
-    catalog = await loadCatalog(env, request);
+    catalog = await loadCatalog(env);
   } catch (err) {
     console.error('Order catalog unavailable:', err instanceof Error ? err.message : 'unknown');
     return fail('unavailable', 503);

@@ -13,6 +13,8 @@ export interface OrderRow {
   card_json: string | null;
   customer_json: string | null;
   sumit_payment_id: string | null;
+  attempts: number;
+  last_error: string | null;
   created_at: number;
   paid_at: number | null;
 }
@@ -78,7 +80,7 @@ export function getOrder(db: D1Database, id: string): Promise<OrderRow | null> {
   return db
     .prepare(
       `SELECT id, mode, status, product_id, amount_agorot, card_json, customer_json,
-              sumit_payment_id, created_at, paid_at
+              sumit_payment_id, attempts, last_error, created_at, paid_at
        FROM orders WHERE id = ?`,
     )
     .bind(id)
@@ -110,10 +112,123 @@ export async function markSimulatedPaid(
   return result.meta.changes === 1;
 }
 
+/**
+ * Takes the fulfillment lease on a paid order and counts the attempt. False if
+ * the order is not paid, is out of attempts, or someone else holds the lease
+ * (or a retry is scheduled for later).
+ */
+export async function claimOrder(
+  db: D1Database,
+  id: string,
+  now: number,
+  leaseSeconds: number,
+  maxAttempts: number,
+): Promise<boolean> {
+  const result = await db
+    .prepare(
+      `UPDATE orders SET lock_until = ?, attempts = attempts + 1
+       WHERE id = ? AND status = 'paid' AND attempts < ?
+         AND (lock_until IS NULL OR lock_until < ?)`,
+    )
+    .bind(now + leaseSeconds, id, maxAttempts, now)
+    .run();
+  return result.meta.changes === 1;
+}
+
+/** Marks the order fulfilled and deletes its card and customer details. */
+export async function markFulfilled(db: D1Database, id: string, now: number): Promise<boolean> {
+  const result = await db
+    .prepare(
+      `UPDATE orders SET status = 'fulfilled', fulfilled_at = ?, card_json = NULL, customer_json = NULL,
+              lock_until = NULL, last_error = NULL
+       WHERE id = ? AND status = 'paid'`,
+    )
+    .bind(now, id)
+    .run();
+  return result.meta.changes === 1;
+}
+
+/** Records a failed attempt; the next one may start at `retryAt`. */
+export async function scheduleRetry(db: D1Database, id: string, error: string, retryAt: number): Promise<void> {
+  await db
+    .prepare(`UPDATE orders SET last_error = ?, lock_until = ? WHERE id = ? AND status = 'paid'`)
+    .bind(error, retryAt, id)
+    .run();
+}
+
+/** Gives up on a paid order. False if it was no longer paid. */
+export async function markFailed(db: D1Database, id: string, error: string): Promise<boolean> {
+  const result = await db
+    .prepare(`UPDATE orders SET status = 'failed', last_error = ?, lock_until = NULL WHERE id = ? AND status = 'paid'`)
+    .bind(error, id)
+    .run();
+  return result.meta.changes === 1;
+}
+
+/** Paid orders whose next attempt is due, oldest payment first. */
+export async function dueOrderIds(db: D1Database, now: number, maxAttempts: number, limit: number): Promise<string[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT id FROM orders
+       WHERE status = 'paid' AND attempts < ? AND (lock_until IS NULL OR lock_until < ?)
+       ORDER BY paid_at LIMIT ?`,
+    )
+    .bind(maxAttempts, now, limit)
+    .all<{ id: string }>();
+  return results.map((row) => row.id);
+}
+
+/** Paid orders that used every attempt without being marked failed (the last one was cut off). */
+export async function exhaustedOrderIds(db: D1Database, now: number, maxAttempts: number): Promise<string[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT id FROM orders
+       WHERE status = 'paid' AND attempts >= ? AND (lock_until IS NULL OR lock_until < ?)`,
+    )
+    .bind(maxAttempts, now)
+    .all<{ id: string }>();
+  return results.map((row) => row.id);
+}
+
+/** Pending orders created before `before` will not be paid through their link any more. */
+export async function expirePendingOrders(db: D1Database, before: number): Promise<number> {
+  const result = await db
+    .prepare(`UPDATE orders SET status = 'expired' WHERE status = 'pending' AND created_at < ?`)
+    .bind(before)
+    .run();
+  return result.meta.changes;
+}
+
+/**
+ * Safety-net deletion of card and customer details: unpaid orders created
+ * before `unpaidBefore`, failed orders created before `failedBefore`.
+ */
+export async function purgePersonalData(db: D1Database, unpaidBefore: number, failedBefore: number): Promise<number> {
+  const result = await db
+    .prepare(
+      `UPDATE orders SET card_json = NULL, customer_json = NULL
+       WHERE (card_json IS NOT NULL OR customer_json IS NOT NULL)
+         AND ((status IN ('pending', 'expired') AND created_at < ?)
+              OR (status = 'failed' AND created_at < ?))`,
+    )
+    .bind(unpaidBefore, failedBefore)
+    .run();
+  return result.meta.changes;
+}
+
 export function parseCard(order: OrderRow): CardChoice | null {
   if (!order.card_json) return null;
   try {
     return JSON.parse(order.card_json) as CardChoice;
+  } catch {
+    return null;
+  }
+}
+
+export function parseCustomer(order: OrderRow): CustomerDetails | null {
+  if (!order.customer_json) return null;
+  try {
+    return JSON.parse(order.customer_json) as CustomerDetails;
   } catch {
     return null;
   }

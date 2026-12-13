@@ -4,7 +4,7 @@ import { BASIC_PACKAGE, formatIls, totalAgorot } from '../lib/products';
 type State =
   | { kind: 'idle' }
   | { kind: 'busy' }
-  | { kind: 'paid'; redirectUrl: string; cardUrl: string | null }
+  | { kind: 'paid'; redirectUrl: string }
   | { kind: 'error'; message: string };
 
 const ORDER_ID = /^sim_[a-z2-7]{26}$/;
@@ -26,10 +26,7 @@ export default function SimulatePay() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ orderId, outcome }),
       });
-      const data = (await response.json().catch(() => null)) as {
-        redirectUrl?: string;
-        cardUrl?: string | null;
-      } | null;
+      const data = (await response.json().catch(() => null)) as { redirectUrl?: string } | null;
       if (!response.ok || !data?.redirectUrl) {
         const message =
           response.status === 404
@@ -46,7 +43,7 @@ export default function SimulatePay() {
         window.location.assign(data.redirectUrl);
         return;
       }
-      setState({ kind: 'paid', redirectUrl: data.redirectUrl, cardUrl: data.cardUrl ?? null });
+      setState({ kind: 'paid', redirectUrl: data.redirectUrl });
     } catch {
       setState({ kind: 'error', message: 'Could not reach the site. Try again.' });
     }
@@ -58,15 +55,9 @@ export default function SimulatePay() {
         <p className="alert alert-success">
           Simulated payment recorded for order <code>{orderId}</code>.
         </p>
-        {state.cardUrl && (
-          <p className="price-note">
-            The card PDF is being made and is ready in about 20 seconds:{' '}
-            <a href={state.cardUrl} target="_blank" rel="noopener">
-              open the card PDF
-            </a>{' '}
-            (link valid for 1 hour).
-          </p>
-        )}
+        <p className="price-note">
+          The order and print emails (marked as a simulation) arrive within a few minutes.
+        </p>
         <a className="btn btn-primary" href={state.redirectUrl}>
           Continue to the thank-you page
         </a>

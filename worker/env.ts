@@ -11,6 +11,7 @@ export interface D1Result {
 export interface D1PreparedStatement {
   bind(...values: unknown[]): D1PreparedStatement;
   first<T = Record<string, unknown>>(): Promise<T | null>;
+  all<T = Record<string, unknown>>(): Promise<{ results: T[] }>;
   run(): Promise<D1Result>;
 }
 
@@ -37,6 +38,12 @@ export interface ExecutionContext {
   waitUntil(promise: Promise<unknown>): void;
 }
 
+export interface ScheduledController {
+  /** Milliseconds since the epoch. */
+  scheduledTime: number;
+  cron: string;
+}
+
 export interface Env extends ContactEnv {
   ASSETS: { fetch(request: Request): Promise<Response> };
   DB: D1Database;
@@ -57,4 +64,12 @@ export interface Env extends ContactEnv {
   FILE_LINK_SECRET?: string;
   /** Secret, non-live modes only: comma-separated addresses allowed to receive order emails. */
   TEST_EMAILS?: string;
+  /** Secret: the Apps Script web app URL (ends in /exec). */
+  MAIL_RELAY_URL?: string;
+  /** Secret: shared with the Apps Script as RELAY_SECRET; signs relay requests. */
+  MAIL_RELAY_SECRET?: string;
+  /** Secret: comma-separated addresses that get every customer email as BCC. */
+  ADMIN_EMAILS?: string;
+  /** Secret: comma-separated print shop addresses (at most 3). */
+  PRINT_SHOP_EMAILS?: string;
 }

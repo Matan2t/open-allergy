@@ -5,9 +5,10 @@ import type { Env } from '../env';
 /** Assets only change with a deploy, which starts new isolates, so one copy per isolate is enough. */
 let cached: CardCatalog | undefined;
 
-export async function loadCatalog(env: Env, request: Request): Promise<CardCatalog> {
+/** The assets binding only looks at the path, so any origin works (cron runs have no request). */
+export async function loadCatalog(env: Env): Promise<CardCatalog> {
   if (cached) return cached;
-  const response = await env.ASSETS.fetch(new Request(new URL('/catalog.json', request.url)));
+  const response = await env.ASSETS.fetch(new Request('https://assets.invalid/catalog.json'));
   if (!response.ok) throw new Error(`catalog_${response.status}`);
   cached = (await response.json()) as CardCatalog;
   return cached;

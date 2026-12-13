@@ -43,6 +43,8 @@
     }
   ],
   "browser": { "binding": "BROWSER" },
+  // Fulfillment retries and data cleanup (worker/order/sweep.ts). Inherited by env.staging.
+  "triggers": { "crons": ["*/5 * * * *"] },
   "vars": {
     "PAYMENT_MODE": "live",
     "SITE_URL": "https://openallergy.org",

@@ -12,7 +12,7 @@ export type FileKind = 'card' | 'receipt';
 
 export const FILE_PATH_PATTERN = /^\/api\/files\/((?:ord|sim)_[a-z2-7]{26})\/(card|receipt)\.pdf$/;
 
-/** Files outlive every link to them: the longest link (admin alerts) lasts 7 days. */
+/** Files outlive every link to them: the longest link (admin alerts) lasts 6 days. */
 const FILE_TTL_SECONDS = 7 * 86400;
 const MAX_LINK_SECONDS = 8 * 86400;
 const MAX_PDF_BYTES = 5 * 1024 * 1024;
@@ -89,15 +89,18 @@ export async function handleFile(
   });
 }
 
-/** The builder's "Print card" output for this card, from /print/card via Browser Run. */
-async function renderCardPdf(env: Env, card: CardChoice): Promise<ArrayBuffer> {
-  if (!env.SITE_URL) throw new Error('site_url_missing');
+/** The page behind the builder's "Print card" button, for this card. */
+export function cardPrintUrl(siteUrl: string, card: CardChoice): string {
   const query = new URLSearchParams({ a: card.allergens.join(','), l: card.lang });
   if (card.name) query.set('n', card.name);
-  const pageUrl = new URL(`/print/card/?${query}`, env.SITE_URL);
+  return new URL(`/print/card/?${query}`, siteUrl).href;
+}
 
+/** The builder's "Print card" output for this card, rendered by Browser Run. */
+async function renderCardPdf(env: Env, card: CardChoice): Promise<ArrayBuffer> {
+  if (!env.SITE_URL) throw new Error('site_url_missing');
   const response = await env.BROWSER.quickAction('pdf', {
-    url: pageUrl.href,
+    url: cardPrintUrl(env.SITE_URL, card),
     gotoOptions: { waitUntil: 'load', timeout: RENDER_TIMEOUT_MS },
     waitForSelector: { selector: 'body[data-print-ready]', timeout: RENDER_TIMEOUT_MS },
     pdfOptions: { format: 'a4', printBackground: true },
@@ -109,14 +112,23 @@ async function renderCardPdf(env: Env, card: CardChoice): Promise<ArrayBuffer> {
   return pdf;
 }
 
+export async function hasOrderFile(env: Env, orderId: string, kind: FileKind): Promise<boolean> {
+  const existing = await env.ORDER_FILES.get(fileKey(orderId, kind), 'stream');
+  if (!existing) return false;
+  await existing.cancel();
+  return true;
+}
+
 /** Renders and stores the card PDF unless KV already has it. */
 export async function ensureCardPdf(env: Env, orderId: string, card: CardChoice): Promise<void> {
-  const key = fileKey(orderId, 'card');
-  const existing = await env.ORDER_FILES.get(key, 'stream');
-  if (existing) {
-    await existing.cancel();
-    return;
-  }
+  if (await hasOrderFile(env, orderId, 'card')) return;
   const pdf = await renderCardPdf(env, card);
-  await env.ORDER_FILES.put(key, pdf, { expirationTtl: FILE_TTL_SECONDS });
+  await env.ORDER_FILES.put(fileKey(orderId, 'card'), pdf, { expirationTtl: FILE_TTL_SECONDS });
+}
+
+export async function deleteOrderFiles(env: Env, orderId: string): Promise<void> {
+  await Promise.all([
+    env.ORDER_FILES.delete(fileKey(orderId, 'card')),
+    env.ORDER_FILES.delete(fileKey(orderId, 'receipt')),
+  ]);
 }

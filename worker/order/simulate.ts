@@ -7,13 +7,12 @@
 import type { Env, ExecutionContext } from '../env';
 import { clientIp, isJsonRequest, json, originAllowed, readJsonObject } from '../http';
 import { getOrder, markSimulatedPaid, parseCard, randomToken } from './db';
-import { ensureCardPdf, signedFileUrl } from './files';
+import { errorCode, fulfillOrder } from './fulfill';
 import { simulateAllowed } from './mode';
 import { nowSeconds } from './time';
 
 const SIMULATED_ID_PATTERN = /^sim_[a-z2-7]{26}$/;
 const MAX_BODY_BYTES = 1024;
-const CARD_LINK_SECONDS = 3600;
 
 export async function handleSimulatePay(
   request: Request,
@@ -58,17 +57,11 @@ export async function handleSimulatePay(
     return json({ error: 'not_pending' }, 409);
   }
 
-  if (card) {
-    ctx.waitUntil(
-      ensureCardPdf(env, order.id, card).catch((err) => {
-        console.error('Card PDF failed:', order.id, err instanceof Error ? err.message : 'unknown');
-      }),
-    );
-  }
+  // The cron sweep retries whatever this attempt does not finish.
+  ctx.waitUntil(
+    fulfillOrder(env, order.id).catch((err) => console.error('Fulfillment crashed:', order.id, errorCode(err))),
+  );
   console.log('Simulated payment:', order.id);
 
-  return json({
-    redirectUrl: `/order/thanks/?result=paid&o=${order.id}`,
-    cardUrl: card ? await signedFileUrl(env, order.id, 'card', CARD_LINK_SECONDS) : null,
-  });
+  return json({ redirectUrl: `/order/thanks/?result=paid&o=${order.id}` });
 }

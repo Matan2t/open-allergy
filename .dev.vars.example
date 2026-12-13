@@ -14,3 +14,12 @@ SITE_URL=http://localhost:8787
 FILE_LINK_SECRET=change-me
 # Outside live mode, only these addresses can order (comma-separated).
 TEST_EMAILS=you@example.com
+# The Apps Script web app that sends the order emails
+# (automation/apps-script/Code.gs) and the secret shared with it: openssl rand -hex 32
+MAIL_RELAY_URL=https://script.google.com/macros/s/<deployment-id>/exec
+MAIL_RELAY_SECRET=change-me
+# BCC on every order email (comma-separated, at most 4).
+ADMIN_EMAILS=you@example.com
+# Gets the print email (comma-separated, at most 3). Outside live mode, only
+# the addresses also in TEST_EMAILS do; with none, the print email is skipped.
+PRINT_SHOP_EMAILS=you@example.com
