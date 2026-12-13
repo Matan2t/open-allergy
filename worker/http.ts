@@ -130,11 +130,11 @@ export async function turnstileAllows(request: Request, token: string, secret: s
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body,
     });
+    result = (await response.json()) as TurnstileResult;
     if (!response.ok) {
-      console.warn(`Turnstile siteverify returned HTTP ${response.status}`);
+      console.warn(`Turnstile siteverify returned HTTP ${response.status}`, result['error-codes'] ?? []);
       return false;
     }
-    result = (await response.json()) as TurnstileResult;
   } catch (err) {
     console.warn('Turnstile siteverify failed', err);
     return false;
