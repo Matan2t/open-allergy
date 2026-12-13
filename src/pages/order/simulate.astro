@@ -1,0 +1,20 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import SimulatePay from '../../components/SimulatePay';
+import { SITE_NAME } from '../../lib/site';
+---
+
+<Layout
+  title={`Simulated payment - ${SITE_NAME}`}
+  description="Simulated payment page for testing orders."
+  noindex
+>
+  <section class="section prose-page">
+    <h2>Simulated payment</h2>
+    <p class="notice">
+      Test site only. This page stands in for the payment provider's page: no money is charged and
+      nothing ships. It works only where simulated payments are switched on.
+    </p>
+    <SimulatePay client:only="react" />
+  </section>
+</Layout>

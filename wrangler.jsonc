@@ -1,6 +1,9 @@
 // Cloudflare Workers configuration.
 // The static Astro build in ./dist is served as assets; the Worker itself
-// only handles /api/* (Stripe checkout and the contact form).
+// only handles /api/* (orders, order files and the contact form).
+//
+// `env.staging` is a separate Worker with its own database and storage.
+// Bindings are not inherited by environments, so each one is repeated there.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "open-allergy",
@@ -19,5 +22,62 @@
       "destination_address": "openallergy@gmail.com",
       "allowed_sender_addresses": ["noreply@openallergy.org"]
     }
-  ]
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "open-allergy-orders",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "kv_namespaces": [{ "binding": "ORDER_FILES" }],
+  "ratelimits": [
+    {
+      "name": "ORDER_LIMITER",
+      "namespace_id": "1001",
+      "simple": { "limit": 5, "period": 60 }
+    }
+  ],
+  "browser": { "binding": "BROWSER" },
+  "vars": {
+    "PAYMENT_MODE": "live",
+    "SITE_URL": "https://openallergy.org",
+    // 0 stops new orders (the kill switch).
+    "DAILY_PAYMENT_LINK_CAP": "0"
+  },
+  "env": {
+    "staging": {
+      "routes": [{ "pattern": "staging.openallergy.org", "custom_domain": true }],
+      "workers_dev": false,
+      "preview_urls": false,
+      "send_email": [
+        {
+          "name": "EMAIL",
+          "destination_address": "openallergy@gmail.com",
+          "allowed_sender_addresses": ["noreply@openallergy.org"]
+        }
+      ],
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "open-allergy-orders-staging",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "kv_namespaces": [{ "binding": "ORDER_FILES" }],
+      "ratelimits": [
+        {
+          "name": "ORDER_LIMITER",
+          "namespace_id": "1002",
+          "simple": { "limit": 5, "period": 60 }
+        }
+      ],
+      "browser": { "binding": "BROWSER" },
+      "vars": {
+        "PAYMENT_MODE": "simulate",
+        "SITE_URL": "https://staging.openallergy.org",
+        "DAILY_PAYMENT_LINK_CAP": "20"
+      }
+    }
+  }
 }

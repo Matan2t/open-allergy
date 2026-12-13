@@ -7,7 +7,13 @@ import yaml from '@rollup/plugin-yaml';
 // https://astro.build/config
 export default defineConfig({
   site: 'https://openallergy.org',
-  integrations: [react(), sitemap()],
+  integrations: [
+    react(),
+    sitemap({
+      // Order steps and the PDF print page are not landing pages.
+      filter: (page) => !/\/(print\/|order\/(thanks|simulate)\/)/.test(page),
+    }),
+  ],
   vite: {
     plugins: [yaml()],
   },

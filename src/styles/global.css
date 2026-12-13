@@ -483,7 +483,8 @@ textarea:focus {
   width: 100%;
 }
 
-.contact-form .PhoneInput {
+.contact-form .PhoneInput,
+.order-customer .PhoneInput {
   --PhoneInputCountryFlag-height: 1em;
   width: 100%;
   font-size: 1rem;
@@ -492,7 +493,8 @@ textarea:focus {
   text-transform: none;
 }
 
-.contact-form .PhoneInputInput {
+.contact-form .PhoneInputInput,
+.order-customer .PhoneInputInput {
   font-family: inherit;
   font-size: 1rem;
   font-weight: 600;
@@ -505,12 +507,14 @@ textarea:focus {
   color: var(--ink);
 }
 
-.contact-form .PhoneInputInput:focus {
+.contact-form .PhoneInputInput:focus,
+.order-customer .PhoneInputInput:focus {
   outline: none;
   border-color: var(--red);
 }
 
-.contact-form .PhoneInputCountry {
+.contact-form .PhoneInputCountry,
+.order-customer .PhoneInputCountry {
   margin-right: 0.55rem;
 }
 
@@ -842,6 +846,23 @@ textarea:focus {
   z-index: -1;
   visibility: hidden;
   pointer-events: none;
+}
+
+/* /print/card shows its sheet on screen too, so the page looks like its PDF. */
+.print-preview {
+  background: #fff;
+}
+
+.print-preview .print-area {
+  position: static;
+  z-index: auto;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.print-error {
+  margin: 2rem;
+  font-family: var(--font);
 }
 
 @media print {
@@ -1762,6 +1783,42 @@ textarea:focus {
   font-size: 0.92rem;
   margin: 0;
   line-height: 1.45;
+}
+
+.order-customer {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  min-width: 0;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.order-customer legend {
+  font-weight: 800;
+  font-size: 0.92rem;
+  margin-bottom: 0.55rem;
+  padding: 0;
+}
+
+.order-customer input,
+.order-customer select {
+  width: 100%;
+}
+
+.consent-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+.consent-check input {
+  flex-shrink: 0;
+  margin-top: 0.2rem;
 }
 
 .alert {

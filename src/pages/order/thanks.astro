@@ -1,0 +1,48 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { DISPATCH_DAYS } from '../../lib/products';
+import { SITE_NAME } from '../../lib/site';
+---
+
+<Layout
+  title={`Thank you for your order - ${SITE_NAME}`}
+  description="Order confirmation for the Open Allergy Cards basic package."
+  noindex
+>
+  <section class="section prose-page">
+    <div data-result="paid" hidden>
+      <h2>Payment confirmed</h2>
+      <p>
+        Your receipt and card file will arrive by email within a few minutes. We dispatch
+        within {DISPATCH_DAYS} days by tracked mail.
+      </p>
+    </div>
+    <div data-result="pending">
+      <h2>We are confirming your payment</h2>
+      <p>
+        You'll get an email shortly. If not, write to us through the
+        <a href="/contact/">contact page</a> with your order reference.
+      </p>
+    </div>
+    <p data-order-ref hidden>Order reference: <code></code></p>
+    <p class="notice" data-simulated hidden>
+      This was a simulated payment on the test site. Nothing was charged and nothing will ship.
+    </p>
+  </section>
+</Layout>
+
+<script>
+  const params = new URLSearchParams(window.location.search);
+  const result = params.get('result') === 'paid' ? 'paid' : 'pending';
+  for (const block of document.querySelectorAll<HTMLElement>('[data-result]')) {
+    block.hidden = block.dataset.result !== result;
+  }
+
+  const ref = params.get('o') ?? '';
+  const refLine = document.querySelector<HTMLElement>('[data-order-ref]');
+  if (refLine && /^(ord|sim)_[a-z2-7]{26}$/.test(ref)) {
+    refLine.querySelector('code')!.textContent = ref;
+    refLine.hidden = false;
+    document.querySelector<HTMLElement>('[data-simulated]')!.hidden = !ref.startsWith('sim_');
+  }
+</script>

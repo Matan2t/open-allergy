@@ -1,6 +1,7 @@
 ---
 import '../styles/global.css';
 import {
+  FONTS_STYLESHEET,
   GITHUB_URL,
   KOFI_IMAGE,
   KOFI_URL,
@@ -12,11 +13,14 @@ import {
 interface Props {
   title?: string;
   description?: string;
+  /** Keeps the page out of search results. */
+  noindex?: boolean;
 }
 
 const {
   title = `${SITE_NAME} - ${SITE_TAGLINE}`,
   description = SITE_DESCRIPTION,
+  noindex = false,
 } = Astro.props;
 
 const year = new Date().getFullYear();
@@ -50,6 +54,7 @@ const jsonLd = JSON.stringify({
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
     <link rel="canonical" href={canonical.href} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta property="og:title" content={title} />
@@ -67,10 +72,7 @@ const jsonLd = JSON.stringify({
     <script type="application/ld+json" set:html={jsonLd} />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Noto+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400&family=Noto+Sans+Hebrew:wght@400;700;800&family=Noto+Sans+Arabic:wght@400;700;800&family=Noto+Sans+JP:wght@400;700;800&family=Noto+Sans+SC:wght@400;700;800&family=Noto+Sans+TC:wght@400;700;800&family=Noto+Sans+KR:wght@400;700;800&family=Noto+Sans+Thai:wght@400;700;800&display=swap"
-    />
+    <link rel="stylesheet" href={FONTS_STYLESHEET} />
   </head>
   <body>
     <header class="site-header">
