@@ -1,10 +1,13 @@
 # Worker secrets and overrides for local runs. Copy to .dev.vars (git-ignored).
 # Deployed Workers get these with `npx wrangler secret put <NAME> [--env staging]`.
 #
-# Local run of the staging setup (simulated payments):
+# Local run of the staging setup (SUMIT test organization):
 #   PUBLIC_ORDERING=true pnpm build
 #   npx wrangler d1 migrations apply DB --local --env staging
 #   npx wrangler dev --env staging
+#
+# Uncomment to pay with the built-in simulator instead of SUMIT.
+# PAYMENT_MODE=simulate
 #
 # Cloudflare's always-pass Turnstile test secret.
 TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
@@ -18,8 +21,11 @@ TEST_EMAILS=you@example.com
 # (automation/apps-script/Code.gs) and the secret shared with it: openssl rand -hex 32
 MAIL_RELAY_URL=https://script.google.com/macros/s/<deployment-id>/exec
 MAIL_RELAY_SECRET=change-me
-# BCC on every order email (comma-separated, at most 4).
+# BCC on the customer email, and get the alerts (comma-separated, at most 4).
 ADMIN_EMAILS=you@example.com
 # Gets the print email (comma-separated, at most 3). Outside live mode, only
 # the addresses also in TEST_EMAILS do; with none, the print email is skipped.
 PRINT_SHOP_EMAILS=you@example.com
+# SUMIT test organization: https://app.sumit.co.il/developers/keys/
+SUMIT_COMPANY_ID=12345678
+SUMIT_API_KEY=change-me

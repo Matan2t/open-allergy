@@ -119,11 +119,14 @@ export async function hasOrderFile(env: Env, orderId: string, kind: FileKind): P
   return true;
 }
 
+export async function putOrderFile(env: Env, orderId: string, kind: FileKind, pdf: ArrayBuffer): Promise<void> {
+  await env.ORDER_FILES.put(fileKey(orderId, kind), pdf, { expirationTtl: FILE_TTL_SECONDS });
+}
+
 /** Renders and stores the card PDF unless KV already has it. */
 export async function ensureCardPdf(env: Env, orderId: string, card: CardChoice): Promise<void> {
   if (await hasOrderFile(env, orderId, 'card')) return;
-  const pdf = await renderCardPdf(env, card);
-  await env.ORDER_FILES.put(fileKey(orderId, 'card'), pdf, { expirationTtl: FILE_TTL_SECONDS });
+  await putOrderFile(env, orderId, 'card', await renderCardPdf(env, card));
 }
 
 export async function deleteOrderFiles(env: Env, orderId: string): Promise<void> {

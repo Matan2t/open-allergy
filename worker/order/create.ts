@@ -24,8 +24,10 @@ import {
 } from '../http';
 import { alertOncePerDay } from './alerts';
 import { checkCard, loadCatalog } from './catalog';
-import { countOrdersSince, insertPendingOrder, newOrderId } from './db';
+import { countOrdersSince, insertPendingOrder, markLinkFailed, newOrderId } from './db';
+import { errorCode } from './fulfill';
 import { dailyCap, emailAllowed, paymentMode, simulateAllowed } from './mode';
+import { beginRedirect, sumitConfigured } from './sumit';
 import { israelDayStart, nowSeconds } from './time';
 
 const ZIP_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 -]*$/;
@@ -81,9 +83,8 @@ export async function handleCreateOrder(
 
   const mode = paymentMode(env);
   const cap = dailyCap(env);
-  if (!mode || cap === 0 || !env.TURNSTILE_SECRET_KEY) return fail('unavailable', 503);
-  // Only simulated payments are wired up so far.
-  if (mode !== 'simulate' || !simulateAllowed(request, env)) return fail('unavailable', 503);
+  if (!mode || cap === 0 || !env.TURNSTILE_SECRET_KEY || !env.SITE_URL) return fail('unavailable', 503);
+  if (mode === 'simulate' ? !simulateAllowed(request, env) : !sumitConfigured(env)) return fail('unavailable', 503);
 
   const product = typeof body.product === 'string' ? PRODUCTS[body.product] : undefined;
   if (!product) return fail('invalid_product', 400);
@@ -131,6 +132,28 @@ export async function handleCreateOrder(
     createdAt: now,
   });
   console.log('Order created:', id);
+  if (mode === 'simulate') return json({ redirectUrl: `/order/simulate/?o=${id}` });
 
-  return json({ redirectUrl: `/order/simulate/?o=${id}` });
+  try {
+    const redirectUrl = await beginRedirect(env, {
+      orderId: id,
+      product,
+      customer,
+      returnUrl: new URL(`/api/sumit/return?o=${id}`, env.SITE_URL).href,
+      cancelUrl: new URL(`/api/sumit/cancel?o=${id}`, env.SITE_URL).href,
+      ipnUrl: new URL(`/api/sumit/ipn?o=${id}`, env.SITE_URL).href,
+    });
+    return json({ redirectUrl });
+  } catch (err) {
+    const code = errorCode(err);
+    console.error('Payment link failed:', id, code);
+    await markLinkFailed(env.DB, id, code);
+    ctx.waitUntil(
+      alertOncePerDay(env, 'payment-link', 'SUMIT payment links are failing', [
+        `SUMIT refused to create a payment link for order ${id}: ${code}.`,
+        'Customers get "temporarily unavailable" while this lasts. Check the API key and its monthly call limit in SUMIT.',
+      ]),
+    );
+    return fail('unavailable', 503);
+  }
 }

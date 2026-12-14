@@ -13,6 +13,8 @@ export interface OrderRow {
   card_json: string | null;
   customer_json: string | null;
   sumit_payment_id: string | null;
+  sumit_document_id: string | null;
+  verify_count: number;
   attempts: number;
   last_error: string | null;
   created_at: number;
@@ -20,6 +22,8 @@ export interface OrderRow {
 }
 
 export const ORDER_ID_PATTERN = /^(ord|sim)_[a-z2-7]{26}$/;
+/** Orders paid through SUMIT (test and live modes). */
+export const SUMIT_ORDER_ID_PATTERN = /^ord_[a-z2-7]{26}$/;
 
 const BASE32 = 'abcdefghijklmnopqrstuvwxyz234567';
 
@@ -80,7 +84,7 @@ export function getOrder(db: D1Database, id: string): Promise<OrderRow | null> {
   return db
     .prepare(
       `SELECT id, mode, status, product_id, amount_agorot, card_json, customer_json,
-              sumit_payment_id, attempts, last_error, created_at, paid_at
+              sumit_payment_id, sumit_document_id, verify_count, attempts, last_error, created_at, paid_at
        FROM orders WHERE id = ?`,
     )
     .bind(id)
@@ -110,6 +114,68 @@ export async function markSimulatedPaid(
     .bind(paymentId, paidAt, id)
     .run();
   return result.meta.changes === 1;
+}
+
+/** The payment link could not be made, so the order can never be paid; its details go at once. */
+export async function markLinkFailed(db: D1Database, id: string, error: string): Promise<void> {
+  await db
+    .prepare(
+      `UPDATE orders SET status = 'failed', last_error = ?, card_json = NULL, customer_json = NULL
+       WHERE id = ? AND status = 'pending'`,
+    )
+    .bind(error, id)
+    .run();
+}
+
+/** Spends one of the order's SUMIT checks. False if none is left or the order is no longer unpaid. */
+export async function spendPaymentCheck(db: D1Database, id: string, maxChecks: number): Promise<boolean> {
+  const result = await db
+    .prepare(
+      `UPDATE orders SET verify_count = verify_count + 1
+       WHERE id = ? AND status IN ('pending', 'expired') AND verify_count < ?`,
+    )
+    .bind(id, maxChecks)
+    .run();
+  return result.meta.changes === 1;
+}
+
+/** Marks an unpaid order paid with a payment SUMIT confirmed. False if it was already handled. */
+export async function markPaid(
+  db: D1Database,
+  id: string,
+  paymentId: string,
+  documentId: string | null,
+  paidAt: number,
+): Promise<boolean> {
+  const result = await db
+    .prepare(
+      `UPDATE orders SET status = 'paid', sumit_payment_id = ?, sumit_document_id = ?, paid_at = ?
+       WHERE id = ? AND status IN ('pending', 'expired')`,
+    )
+    .bind(paymentId, documentId, paidAt, id)
+    .run();
+  return result.meta.changes === 1;
+}
+
+/** A real payment for this order with the wrong amount or currency: nothing ships automatically. */
+export async function markPaymentMismatch(
+  db: D1Database,
+  id: string,
+  paymentId: string,
+  paidAt: number,
+): Promise<boolean> {
+  const result = await db
+    .prepare(
+      `UPDATE orders SET status = 'failed', last_error = 'payment_mismatch', sumit_payment_id = ?, paid_at = ?
+       WHERE id = ? AND status IN ('pending', 'expired')`,
+    )
+    .bind(paymentId, paidAt, id)
+    .run();
+  return result.meta.changes === 1;
+}
+
+export async function setDocumentId(db: D1Database, id: string, documentId: string): Promise<void> {
+  await db.prepare('UPDATE orders SET sumit_document_id = ? WHERE id = ?').bind(documentId, id).run();
 }
 
 /**

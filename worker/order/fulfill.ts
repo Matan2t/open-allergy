@@ -24,11 +24,13 @@ import {
   parseCard,
   parseCustomer,
   scheduleRetry,
+  setDocumentId,
   type OrderRow,
 } from './db';
-import { cardPrintUrl, deleteOrderFiles, ensureCardPdf, hasOrderFile, signedFileUrl } from './files';
+import { cardPrintUrl, deleteOrderFiles, ensureCardPdf, hasOrderFile, putOrderFile, signedFileUrl } from './files';
 import { adminEmails, emailAllowed, printShopEmails } from './mode';
 import { sendToRelay, type RelayPayload } from './relay';
+import { getDocumentPdf, getPayment } from './sumit';
 import { nowSeconds } from './time';
 
 export const MAX_ATTEMPTS = 6;
@@ -98,13 +100,13 @@ async function deliver(env: Env, order: OrderRow): Promise<void> {
   const printShop = checkedList(printShopEmails(env, order.mode), MAX_PRINT_SHOP, 'print_shop_emails_invalid');
   if (order.mode === 'live' && printShop.length === 0) throw new Error('print_shop_not_configured');
 
+  const withReceipt = order.mode !== 'simulate';
   await ensureCardPdf(env, order.id, card);
-  // Test and live orders also need the receipt, which comes from SUMIT; until
-  // that is connected, only simulated orders can be paid.
-  if (order.mode !== 'simulate') throw new Error('receipt_not_available');
+  if (withReceipt) await ensureReceiptPdf(env, order);
 
   const cardUrl = await signedFileUrl(env, order.id, 'card', RELAY_LINK_SECONDS);
-  if (!cardUrl) throw new Error('file_links_not_configured');
+  const receiptUrl = withReceipt ? await signedFileUrl(env, order.id, 'receipt', RELAY_LINK_SECONDS) : null;
+  if (!cardUrl || (withReceipt && !receiptUrl)) throw new Error('file_links_not_configured');
   const catalog = await loadCatalog(env);
 
   const payload: RelayPayload = {
@@ -133,9 +135,23 @@ async function deliver(env: Env, order: OrderRow): Promise<void> {
       totalIls: order.amount_agorot / 100,
       dispatchDays: DISPATCH_DAYS,
     },
-    files: { card: cardUrl },
+    files: receiptUrl ? { card: cardUrl, receipt: receiptUrl } : { card: cardUrl },
   };
   await sendToRelay(env, payload);
+}
+
+/** Fetches SUMIT's original receipt once; KV keeps it for retries. */
+async function ensureReceiptPdf(env: Env, order: OrderRow): Promise<void> {
+  if (await hasOrderFile(env, order.id, 'receipt')) return;
+  let documentId = Number(order.sumit_document_id);
+  if (!documentId) {
+    // SUMIT may attach the document to the payment a little after the payment itself.
+    const payment = await getPayment(env, Number(order.sumit_payment_id));
+    if (!(payment.DocumentID > 0)) throw new Error('receipt_not_ready');
+    documentId = payment.DocumentID;
+    await setDocumentId(env.DB, order.id, String(documentId));
+  }
+  await putOrderFile(env, order.id, 'receipt', await getDocumentPdf(env, documentId));
 }
 
 function checkedList(list: string[], max: number, code: string): string[] {
@@ -158,6 +174,9 @@ async function failureDetails(env: Env, order: OrderRow, code: string): Promise<
     '',
     'Handle it by hand: send the card file and the shipping details below to the print shop, and email the customer.',
   ];
+  if (order.sumit_payment_id) {
+    lines.push('', `SUMIT payment ${order.sumit_payment_id}; the receipt is in SUMIT under that payment.`);
+  }
   if (card) {
     lines.push('', 'Card:', `  Allergens: ${card.allergens.join(', ')}`, `  Language: ${card.lang}`);
     lines.push(`  Name on card: ${card.name || '(none)'}`);

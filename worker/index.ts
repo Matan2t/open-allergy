@@ -6,6 +6,7 @@
 import { handleContact } from './contact';
 import type { Env, ExecutionContext, ScheduledController } from './env';
 import { json, methodNotAllowed } from './http';
+import { handleSumitCancel, handleSumitIpn, handleSumitReturn } from './order/callbacks';
 import { handleCreateOrder } from './order/create';
 import { FILE_PATH_PATTERN, handleFile, type FileKind } from './order/files';
 import { handleSimulatePay } from './order/simulate';
@@ -35,6 +36,21 @@ export default {
     if (url.pathname === '/api/simulate/pay') {
       if (request.method !== 'POST') return methodNotAllowed('POST');
       return handleSimulatePay(request, env, ctx);
+    }
+
+    if (url.pathname === '/api/sumit/return') {
+      if (request.method !== 'GET') return methodNotAllowed('GET');
+      return handleSumitReturn(request, env, ctx);
+    }
+
+    if (url.pathname === '/api/sumit/cancel') {
+      if (request.method !== 'GET') return methodNotAllowed('GET');
+      return handleSumitCancel(request, env);
+    }
+
+    if (url.pathname === '/api/sumit/ipn') {
+      if (request.method !== 'POST') return methodNotAllowed('POST');
+      return handleSumitIpn(request, env, ctx);
     }
 
     const file = FILE_PATH_PATTERN.exec(url.pathname);

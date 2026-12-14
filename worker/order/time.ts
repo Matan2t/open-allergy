@@ -27,6 +27,11 @@ export function israelDate(seconds: number): string {
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
+/** Hour of the day in Israel, 0 to 23. */
+export function israelHour(seconds: number): number {
+  return israelParts(seconds).hour;
+}
+
 /** Unix time of the most recent midnight in Israel. */
 export function israelDayStart(seconds: number): number {
   const { hour, minute, second } = israelParts(seconds);

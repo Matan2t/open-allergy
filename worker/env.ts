@@ -72,4 +72,10 @@ export interface Env extends ContactEnv {
   ADMIN_EMAILS?: string;
   /** Secret: comma-separated print shop addresses (at most 3). */
   PRINT_SHOP_EMAILS?: string;
+  /** Secret: SUMIT CompanyID (test organization on staging, the real one in production). */
+  SUMIT_COMPANY_ID?: string;
+  /** Secret: SUMIT API key of the same organization. */
+  SUMIT_API_KEY?: string;
+  /** Local tests only: a stand-in server for https://api.sumit.co.il. */
+  SUMIT_API_URL?: string;
 }

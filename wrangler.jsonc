@@ -80,8 +80,9 @@
         }
       ],
       "browser": { "binding": "BROWSER" },
+      // Payments go to the SUMIT test organization (secrets SUMIT_COMPANY_ID and SUMIT_API_KEY).
       "vars": {
-        "PAYMENT_MODE": "simulate",
+        "PAYMENT_MODE": "test",
         "SITE_URL": "https://staging.openallergy.org",
         "DAILY_PAYMENT_LINK_CAP": "20"
       }
