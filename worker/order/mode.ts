@@ -27,14 +27,29 @@ export function simulateAllowed(request: Request, env: Env): boolean {
   return !PRODUCTION_HOSTS.has(siteHost) && !PRODUCTION_HOSTS.has(requestHost);
 }
 
+function emailList(value: string | undefined): string[] {
+  return (value ?? '')
+    .split(',')
+    .map((email) => email.trim())
+    .filter(Boolean);
+}
+
 /** Lowercased TEST_EMAILS. Outside live mode, only these addresses get order emails. */
 export function testEmails(env: Env): Set<string> {
-  return new Set(
-    (env.TEST_EMAILS ?? '')
-      .split(',')
-      .map((email) => email.trim().toLowerCase())
-      .filter(Boolean),
-  );
+  return new Set(emailList(env.TEST_EMAILS).map((email) => email.toLowerCase()));
+}
+
+/** ADMIN_EMAILS: BCC on every customer email. */
+export function adminEmails(env: Env): string[] {
+  return emailList(env.ADMIN_EMAILS);
+}
+
+/** PRINT_SHOP_EMAILS; outside live mode, only those also in TEST_EMAILS. */
+export function printShopEmails(env: Env, mode: PaymentMode): string[] {
+  const list = emailList(env.PRINT_SHOP_EMAILS);
+  if (mode === 'live') return list;
+  const allowed = testEmails(env);
+  return list.filter((email) => allowed.has(email.toLowerCase()));
 }
 
 /** Whether an order email may go to this address in this mode. */

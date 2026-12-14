@@ -4,11 +4,12 @@
  * requests (see `run_worker_first` in wrangler.jsonc).
  */
 import { handleContact } from './contact';
-import type { Env, ExecutionContext } from './env';
+import type { Env, ExecutionContext, ScheduledController } from './env';
 import { json, methodNotAllowed } from './http';
 import { handleCreateOrder } from './order/create';
 import { FILE_PATH_PATTERN, handleFile, type FileKind } from './order/files';
 import { handleSimulatePay } from './order/simulate';
+import { runSweep } from './order/sweep';
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -44,5 +45,9 @@ export default {
 
     // Anything else routed here falls through to the static assets.
     return env.ASSETS.fetch(request);
+  },
+
+  async scheduled(_controller: ScheduledController, env: Env): Promise<void> {
+    await runSweep(env);
   },
 };
