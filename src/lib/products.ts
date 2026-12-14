@@ -6,9 +6,10 @@
 
 export interface Product {
   id: string;
-  /** Matches the item SKU in SUMIT. */
-  sku: string;
-  /** Shown on the site and printed on the receipt. */
+  /**
+   * Shown on the site and printed on the receipt. SUMIT finds its item by this
+   * exact name (creating it on first use), so renaming starts a new item there.
+   */
   name: string;
   priceAgorot: number;
   /** Copies the print shop prints from the one-page card PDF. */
@@ -16,7 +17,7 @@ export interface Product {
   contents: string[];
 }
 
-export const SHIPPING = { sku: 'OA-SHIP', name: 'Shipping', priceAgorot: 4000 } as const;
+export const SHIPPING = { name: 'Shipping', priceAgorot: 4000 } as const;
 
 /** We dispatch within this many days of payment. */
 export const DISPATCH_DAYS = 14;
@@ -29,7 +30,6 @@ export const APPROX_RATES = { USD: 0.27, EUR: 0.25, updated: '2026-12-10' } as c
 
 export const BASIC_PACKAGE: Product = {
   id: 'basic-package',
-  sku: 'OA-BASIC-5',
   name: 'Basic package: 5 allergy cards, clear card holder, breakaway lanyard, retractable badge reel',
   priceAgorot: 20000,
   cardCopies: 5,

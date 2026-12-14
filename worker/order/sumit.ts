@@ -20,8 +20,15 @@ const STATUS_SUCCESS = 0;
 export const CURRENCY_ILS = 0;
 const LANGUAGE_ENGLISH = 1;
 const DOCUMENT_INVOICE_AND_RECEIPT = 1;
-const CUSTOMER_BY_EMAIL = 6;
-const ITEM_BY_SKU = 4;
+/**
+ * Search modes. An email search reuses an older customer record, name included;
+ * an SKU search writes an unknown SKU onto some existing item that has none, so
+ * the receipt shows that item's name. So every order gets a new customer, and
+ * items are found by exact name.
+ */
+const CUSTOMER_NEW = 1;
+const ITEM_BY_NAME = 3;
+const PAGE_HEADER = 'Open Allergy Cards';
 
 /** The fields of SUMIT's Payment object that we read. */
 export interface SumitPayment {
@@ -94,17 +101,17 @@ export async function beginRedirect(env: Env, req: PaymentPageRequest): Promise<
       // SUMIT customers have no country field, so the receipt shows it as part of the address.
       Address: `${customer.street}, ${countryName(customer.country)}`,
       ZipCode: customer.zip,
-      SearchMode: CUSTOMER_BY_EMAIL,
+      SearchMode: CUSTOMER_NEW,
     },
     Items: [
       {
-        Item: { Name: req.product.name, SKU: req.product.sku, SearchMode: ITEM_BY_SKU },
+        Item: { Name: req.product.name, SearchMode: ITEM_BY_NAME },
         Quantity: 1,
         UnitPrice: req.product.priceAgorot / 100,
         Currency: CURRENCY_ILS,
       },
       {
-        Item: { Name: SHIPPING.name, SKU: SHIPPING.sku, SearchMode: ITEM_BY_SKU },
+        Item: { Name: SHIPPING.name, SearchMode: ITEM_BY_NAME },
         Quantity: 1,
         UnitPrice: SHIPPING.priceAgorot / 100,
         Currency: CURRENCY_ILS,
@@ -119,6 +126,7 @@ export async function beginRedirect(env: Env, req: PaymentPageRequest): Promise<
     IPNURL: req.ipnUrl,
     MaximumPayments: 0,
     ExpirationHours: 1,
+    Header: PAGE_HEADER,
     Language: LANGUAGE_ENGLISH,
     DocumentLanguage: LANGUAGE_ENGLISH,
     // The customer gets the receipt once, in our email.
