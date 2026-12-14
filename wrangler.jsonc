@@ -6,6 +6,8 @@
 // Bindings are not inherited by environments, so each one is repeated there.
 // Its Workers Build deploys with `npx wrangler deploy --env staging` and sets
 // the build variable PUBLIC_ORDERING=true, so the order form is switched on.
+// Cloudflare Access guards staging except for what is called without a login:
+// /api/sumit/ipn (SUMIT), /api/files/* (mail relay), /print/* and /_astro/* (Browser Run).
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "open-allergy",
